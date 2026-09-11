@@ -1,0 +1,42 @@
+{
+  "name": "electoral-project",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "auth:seed-admin": "tsx scripts/seed-admin.ts",
+    "db:seed-voters": "tsx scripts/seed-voters.ts",
+    "seed:elections": "tsx scripts/seed-elections.ts",
+    "verify:elections": "tsx scripts/verify-elections.ts"
+  },
+  "dependencies": {
+    "@better-auth/mongo-adapter": "^1.6.23",
+    "@radix-ui/react-slot": "^1.3.0",
+    "better-auth": "^1.6.23",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.25.0",
+    "mongodb": "^7.5.0",
+    "mongoose": "^9.9.3",
+    "next": "16.2.10",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "react-hook-form": "^7.82.0",
+    "tailwind-merge": "^3.6.0",
+    "tsx": "^4.23.1",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.10",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}
