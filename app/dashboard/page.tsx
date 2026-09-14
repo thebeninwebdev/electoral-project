@@ -1,26 +1,96 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BadgeCheck, Landmark } from "@/components/ui/icons";
-
-import { SignOutButton } from "@/components/auth/sign-out-button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AppShell, EmptyState } from "@/components/portal";
+import { VoterRaces } from "@/components/elections/voter-races";
 import { getSession } from "@/lib/auth/authorization";
-
+import { getVoterElectionDashboard } from "@/lib/elections/service";
+export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  
-  const role = "role" in session.user ? session.user.role : "user";
-
+  if ("role" in session.user && session.user.role === "admin")
+    redirect("/admin");
+  const data = await getVoterElectionDashboard();
+  if (!data)
+    return (
+      <AppShell>
+        <EmptyState title="No linked voter record">
+          Your account is signed in but has no linked electoral record. Contact
+          the project administrator.
+        </EmptyState>
+      </AppShell>
+    );
+  const races = data.events.flatMap((e) => e.races);
+  const open = data.events
+    .map((e) => ({
+      ...e,
+      races: e.races.filter(
+        (r) => r.effectiveStatus === "ongoing" && !r.hasVoted,
+      ),
+    }))
+    .filter((e) => e.races.length);
   return (
-    <main className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4"><div className="flex items-center gap-3 text-[#008753]"><Landmark className="size-7" /><span className="font-bold">Electoral Portal</span></div><SignOutButton /></div></header>
-      <div className="mx-auto max-w-5xl px-4 py-12">
-        <Card className="max-w-2xl">
-          <CardHeader><div className="flex items-center gap-3"><BadgeCheck className="size-8 text-[#008753]" /><CardTitle className="text-2xl">Account verified</CardTitle></div></CardHeader>
-          <CardContent className="space-y-4 text-sm text-slate-600"><p>Welcome, <span className="font-semibold text-slate-900">{session.user.name}</span>. Your account is authenticated and linked to the electoral register.</p>{role === "admin" ? <span className="flex flex-wrap gap-4"><Link href="/admin/elections" className="font-semibold text-[#007649] hover:underline">Manage elections &rarr;</Link><Link href="/admin/electoral-register" className="font-semibold text-[#007649] hover:underline">Manage voter register &rarr;</Link></span> : <Link href="/voter/elections" className="inline-flex font-semibold text-[#007649] hover:underline">View active elections &rarr;</Link>}</CardContent>
-        </Card>
+    <AppShell>
+      <p className="eyebrow">Voter overview</p>
+      <h1 className="page-title">Welcome, {data.voter.firstName}.</h1>
+      <p className="mt-3 leading-7 text-slate-600">
+        Review your electoral details and find the races you can vote in now.
+      </p>
+      <div className="my-8 grid gap-4 sm:grid-cols-3">
+        {[
+          [
+            "Available now",
+            races.filter((r) => r.effectiveStatus === "ongoing" && !r.hasVoted)
+              .length,
+          ],
+          ["Participation records", races.filter((r) => r.hasVoted).length],
+          [
+            "Upcoming races",
+            races.filter((r) => r.effectiveStatus === "scheduled").length,
+          ],
+        ].map(([label, value]) => (
+          <div key={label} className="portal-panel">
+            <p className="text-sm text-slate-600">{label}</p>
+            <p className="mt-3 text-4xl font-semibold tabular-nums">{value}</p>
+          </div>
+        ))}
       </div>
-    </main>
+      <div className="portal-panel mb-8 grid gap-4 sm:grid-cols-2">
+        <div>
+          <p className="eyebrow">Registration status</p>
+          <p className="mt-2">
+            {data.voter.registrationStatus === "verified"
+              ? "Account activated"
+              : "Verification incomplete"}{" "}
+            - {data.voter.status}
+          </p>
+          {data.voter.isEligible === false && (
+            <p className="mt-2 text-sm text-amber-800">
+              This record is not currently eligible to vote.
+            </p>
+          )}
+        </div>
+        <div>
+          <p className="eyebrow">Registered location</p>
+          <p className="mt-2">
+            {data.voter.areaCouncil || data.voter.lga}, {data.voter.state}
+          </p>
+          <Link
+            href="/voter/profile"
+            className="mt-2 inline-block text-sm text-emerald-800 underline"
+          >
+            Review electoral details
+          </Link>
+        </div>
+      </div>
+      <h2 className="mb-5 text-2xl font-semibold">Ready for your ballot</h2>
+      <VoterRaces events={open} />
+      <Link
+        href="/voter/elections"
+        className="mt-6 inline-block font-semibold text-emerald-800"
+      >
+        All my elections
+      </Link>
+    </AppShell>
   );
 }

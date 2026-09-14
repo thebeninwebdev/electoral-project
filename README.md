@@ -1,53 +1,110 @@
 # National Electoral Portal
 
-A Next.js App Router prototype backed by MongoDB and Better Auth.
+Academic prototype for the design and implementation of a secure online voting system for Nigerian electoral processes. **Not affiliated with INEC.**
 
-## Local setup
+The existing stack is preserved: Next.js App Router, React, TypeScript, Tailwind CSS, Better Auth, MongoDB, and Mongoose.
 
-1. Start the local MongoDB service used by MongoDB Compass.
-2. Copy `.env.example` to `.env.local` if needed. The checked local development file points to `mongodb://localhost:27017/` and uses the `electoral_voting` database.
-3. Set `ADMIN_NAME`, `ADMIN_EMAIL`, and a unique `ADMIN_PASSWORD` in `.env.local`.
-4. Create the first administrator once:
+## Run locally
 
-   ```bash
-   npm run auth:seed-admin
-   ```
+1. Install the locked dependencies with `npm ci`.
+2. Copy `.env.example` to `.env.local`. Configure `MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_URL`, and a strong `BETTER_AUTH_SECRET`. Atlas must allow your machine's IP. A standalone local MongoDB also works.
+3. Set `ADMIN_NAME`, `ADMIN_EMAIL`, and a unique `ADMIN_PASSWORD` (at least 12 characters). Run `npm run auth:seed-admin` once.
+4. Run `npm run dev`, sign in, and open `/admin`.
 
-5. Start the app:
+On Windows PowerShell with script restrictions, use `npm.cmd` and `npx.cmd`.
 
-   ```bash
-   npm run dev
-   ```
+## Realtime public counts
 
-Sign in with the seeded administrator and open `/admin/electoral-register` to add voter records. Both the page and its mutation API require an authenticated Better Auth administrator session. A voter can activate an account at `/register` only when Voter ID and full name match an active, unclaimed record. The stored email address is resolved on the server and used as the Better Auth login email.
+Run `npm run dev` for development or `npm run build` followed by `npm start` for production. Restart an older running dev server after this change. These commands use `server.mjs`, which serves Next.js and the same-origin `/ws/results` WebSocket on one port. Set `PORT` if needed and keep `BETTER_AUTH_URL` equal to the public browser origin.
 
-## MongoDB collections
+MongoDB change streams watch committed ballot and election configuration changes. Atlas/replica-set MongoDB supports this; standalone MongoDB uses the 30-second HTTP recovery refresh. The database account needs change-stream/read privileges for this database. The socket sends only batched invalidation notices; clients fetch the public aggregate endpoint, never ballot documents. Reconnection fetches a full snapshot to recover missed changes. Counts animate over 750ms and respect reduced-motion preferences.
 
-- `voters`: electoral-register identity and polling information, activation status, and linked Better Auth user ID.
-- `users`, `accounts`, `sessions`, `verifications`: managed by Better Auth. Password hashes are stored only in `accounts`; plaintext passwords are never stored.
+Deploy as a persistent Node.js service with WebSocket upgrade forwarding for `/ws/results` and HTTPS/WSS at the reverse proxy. The custom server is not a static export or a standalone Next.js output deployment. Each server instance watches the database independently. Slow sockets are disconnected and idle connections are checked with ping/pong.
 
-The application creates unique indexes for Voter ID, voter email, and linked authentication user ID automatically.
+References: [Next.js custom servers](https://nextjs.org/docs/app/guides/custom-server), [MongoDB change streams](https://www.mongodb.com/docs/manual/changeStreams/), [ws server integration](https://github.com/websockets/ws#external-https-server).
 
-The explicit MongoDB voter model is defined in `models/voter.ts`. Input validation and public voter types are defined separately in `lib/voters/schema.ts`.
+## Demonstrate the system
 
+1. In Electoral Register, create an active voter with the relevant state, LGA/area council, ward, and constituency fields.
+2. At `/register`, activate the existing record using its Voter ID and full registered name. This creates authentication credentials, not a new electoral identity. Sign in using the register email.
+3. Create a draft election event, its races, political parties, and candidates. Date inputs use WAT. Race windows must fit within the event window. Configure candidates before opening voting.
+4. Schedule the event. Its dates determine when voting opens; an explicit ongoing status cannot bypass the start time.
+5. The voter dashboard lists eligible races. Select a candidate, review, explicitly confirm, then check participation.
+6. Close the event. Provisional totals remain public; publish each reviewed final race through `/admin/results`.
 
-## Election management and demonstration data
+Completed/cancelled events cannot normally reopen. Candidate and race changes are restricted once voting or participation begins. Existing ballots must never be reset merely to demonstrate another vote; use another registered test voter.
 
-The election domain uses Mongoose collections for election events, races, political parties, candidates, normalized demonstration geographies, race participation, and anonymous ballots. Voter registration and Better Auth continue to use the existing MongoDB adapter and collections.
+## Current project testing window
 
-Seed the default simultaneous ongoing scenario:
+At the project owner's request, the existing 6 events and 22 races were reopened through **31 December 2026, 23:59:59 WAT**. Ballots were preserved and result-publication flags cleared. This was an explicit maintenance operation, not a relaxation of normal lifecycle controls.
+
+The repeatable maintenance script defaults to a preview:
 
 ```bash
-npm run seed:elections
+npx tsx scripts/extend-voting-window.ts
+npx tsx scripts/extend-voting-window.ts --apply
 ```
 
-Set `ELECTION_SEED_SCENARIO` to `ongoing`, `multiple_ongoing`, `scheduled`, or `completed` before running the command to test other time states. The seed is idempotent and preserves unrelated records. Validate geographic eligibility, FCT exclusions, race candidate scope, voting windows, and the one-vote-per-race unique index with:
+Applying it backs up event/race configuration in the ignored `output/` directory and records an administrative maintenance entry. It never deletes ballots or voter records.
+
+## Demonstration seeds
+
+`npm run seed:elections` seeds the original six-event, 22-race, 88-candidate demonstration. Ongoing scenarios now end at the year-end testing deadline; override with `ELECTION_VOTING_END` using an ISO timestamp with offset.
+
+Set `ELECTION_SEED_SCENARIO` to `ongoing`, `multiple_ongoing`, `scheduled`, or `completed`. Completed does **not** mean results published. The seed replaces its own sample ballots; do not run it casually against a demonstration you need to preserve.
+
+The geographic catalogue is an incomplete, non-authoritative demonstration subset for Edo, Lagos, and the FCT. Candidate identities are fictional. Catalogue changes do not silently change existing voter or race scopes.
+
+## Architecture
+
+- `lib/auth.ts`, `lib/auth/authorization.ts`: Better Auth sessions, register matching, login/activation throttling, and administrator checks.
+- `models/election-domain.ts`, `lib/elections/domain.ts`: events, races, candidates, parties, geography, and validated inputs.
+- `lib/elections/lifecycle.ts`, `race-eligibility.ts`: shared lifecycle and geographic rules.
+- `lib/elections/service.ts`: voter queries, ballot submission, aggregation, controlled publication, and validated mutations.
+- `models/race-vote.ts`: separate participation and ballot collections; unique voter/race participation and receipt indexes.
+- `lib/audit.ts`, `models/audit-log.ts`: administrator identity, action, entity, time, and outcome. No ballot selections.
+- `components/portal.tsx`, `app/globals.css`: shared public and application shells and visual primitives.
+
+The older election-level repository/models remain as historical compatibility code. The legacy vote endpoint returns 410; active voting uses race IDs. The dynamic segment is now `[raceId]`; its actual URL shape is unchanged.
+
+## Vote safety and privacy
+
+The server revalidates the voter, geographic eligibility, candidate/race relationship, and parent/race windows immediately before writing. A unique `{ voterId, raceId }` index prevents duplicates.
+
+Replica sets/sharded clusters use a MongoDB transaction. Transactional write guards conflict with concurrent event/race changes and voter suspension. Transaction operations run sequentially.
+
+Standalone MongoDB uses a unique participation reservation followed by the ballot write. A confirmed validation failure can release only that request's reservation. A lost acknowledgement is checked by receipt; an uncertain write retains the reservation instead of risking another vote. An unresolved reservation appears as pending participation and blocks publication. Standalone writes cannot provide the same multi-document isolation as a transaction.
+
+Internal receipts are not returned to voters. Participation pages never display candidate choices. **The shared internal receipt still permits database operators to correlate identity and selection. This is not cryptographic ballot anonymity.**
+
+## Recovery
+
+For an unresolved standalone reservation, stop voting writes and allow in-flight requests to finish. Back up the database. Compare the participation receipt with the ballot receipt and race. Retain any reservation with a matching ballot. Only an operator who has established that no write remains in flight and no matching ballot exists should release an orphan reservation. Never infer failure solely from a client timeout. Record maintenance actions without candidate selections.
+
+Audit entries are written before mutations. A crash can leave a requested entry; a saved mutation whose audit confirmation fails must be checked before retrying. The audit collection is not tamper-proof against database administrators.
+
+## Verification
 
 ```bash
+npm run lint
+npm run build
+npm run verify:security
+npm run verify:realtime
 npm run verify:elections
+npm run verify:api
+npm audit
 ```
 
-The included geography is a clearly marked demonstration subset for Edo, Lagos, and the FCT. It is structured for a future official full-data import; it must not be treated as a complete authoritative Nigerian boundary dataset. All seeded candidate names are fictional demonstration records.
+- `verify:security`: database-independent lifecycle, geography, verification, and office validation.
+- `verify:elections`: original demo verification; inserts and removes only its own generated participation.
+- `verify:api`: requires a production build and database credentials permitted to create/drop an isolated `electoral_verify_*` database. Starts a private test server on port 3101, checks real HTTP flows, and cleans up only its own database.
 
-Participation and ballot selections are stored in separate collections. This reduces direct linkage during normal reads, but because both records share a receipt for rollback and audit safety, the current prototype does not claim cryptographic ballot anonymity. A production election system would require an independently audited anonymous credential and ballot-box design.
-"# electoral-project" 
+See [the engineering report](docs/engineering-report.md) for validation results, limitations, and manual checks.
+
+## Password reset email
+
+Set `RESEND_API_KEY`, `EMAIL_FROM_NAME`, and `EMAIL_FROM_ADDRESS` in `.env.local`. The configured sender can use your existing Swiftdu verified domain; the electoral app does not need its own email domain. The Resend key must permit sending from that address. No credentials are exposed to the browser.
+
+Keep `BETTER_AUTH_URL=http://localhost:3000` for local development (adjust the port if needed). Reset links open that app origin, so open them on the computer running the app. For remote demonstrations, use an accessible app URL and update `BETTER_AUTH_URL`. Restart the server after environment changes.
+
+Use **Forgot password?** on the login form with an activated account email. Links expire after 30 minutes and are single-use; resetting revokes existing sessions. Unknown emails receive the same confirmation. If delivery fails, verify the key and sender in Resend. Test expired/reused links and mismatched passwords as well as successful reset and sign-in.

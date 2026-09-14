@@ -1,0 +1,161 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+
+import { AnimatedCount } from "./animated-count";
+import { useLiveResults, type ResultEvent } from "./use-live-results";
+export function LiveResults({
+  initialEvents,
+  activeOnly = false,
+  eventId,
+}: {
+  initialEvents: ResultEvent[] | null;
+  activeOnly?: boolean;
+  eventId?: string;
+}) {
+  const { events, updated, failed, connected } = useLiveResults(initialEvents);
+  const [filter, setFilter] = useState("");
+  const available = (events ?? []).filter(
+    (e) =>
+      (!eventId || e.id === eventId) &&
+      (!activeOnly || e.effectiveStatus === "ongoing"),
+  );
+  const shown = available.filter((e) => !filter || e.id === filter);
+  return (
+    <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <p
+          role="status"
+          className={
+            failed ? "text-sm text-amber-800" : "text-sm text-slate-600"
+          }
+        >
+          {failed
+            ? "Updates temporarily unavailable. Showing the last available counts; retrying automatically."
+            : connected
+              ? "Live connection - counts update as votes arrive."
+              : "Connecting to live updates. Counts refresh every 30 seconds while reconnecting."}
+          {updated && (
+            <span className="block mt-1">
+              Last updated{" "}
+              {new Date(updated).toLocaleTimeString("en-NG", {
+                timeZone: "Africa/Lagos",
+              })}{" "}
+              WAT
+            </span>
+          )}
+        </p>
+        {!eventId && (
+          <label className="text-sm font-medium">
+            Election
+            <select
+              className="ml-3 max-w-full rounded border border-slate-300 bg-white p-2"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              <option value="">
+                All {activeOnly ? "active " : ""}elections
+              </option>
+              {available.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {!shown.length && (
+        <p className="portal-panel">
+          {events
+            ? "No matching elections are available."
+            : "Waiting for election counts. Please check back shortly."}
+        </p>
+      )}
+      <div className="space-y-10">
+        {shown.map((event) => (
+          <section key={event.id}>
+            {!eventId && (
+              <h2 className="mb-4 text-2xl font-semibold">
+                <Link href={"/elections/" + event.id}>{event.title}</Link>
+              </h2>
+            )}
+            {event.isDemo && (
+              <p className="mb-4 text-sm text-amber-800">
+                Demonstration election
+              </p>
+            )}
+            <div className="grid gap-5 lg:grid-cols-2">
+              {event.races.map((race) => (
+                <article key={race.id} className="portal-panel min-w-0">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <h3 className="text-lg font-semibold">{race.title}</h3>
+                    <span className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold">
+                      {race.resultState === "live"
+                        ? "Live - provisional"
+                        : race.resultState === "published"
+                          ? "Published final result"
+                          : race.resultState === "provisional"
+                            ? "Closed - provisional"
+                            : "Voting has not opened"}
+                    </span>
+                  </div>
+                  {race.turnout === null ? (
+                    <p className="mt-5 text-sm text-slate-600">
+                      Counts will appear when voting opens.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="my-5 font-semibold tabular-nums">
+                        <AnimatedCount value={race.turnout} /> ballots counted
+                      </p>
+                      <div className="space-y-5">
+                        {race.candidates.map((candidate) => {
+                          const percent = race.turnout
+                            ? (candidate.votes / race.turnout) * 100
+                            : 0;
+                          return (
+                            <div key={candidate.id}>
+                              <div className="mb-2 flex justify-between gap-4 text-sm">
+                                <p className="font-medium">
+                                  {candidate.fullName}
+                                </p>
+                                <p className="shrink-0 text-right tabular-nums">
+                                  <AnimatedCount value={candidate.votes} />{" "}
+                                  votes
+                                  <br />
+                                  {percent.toFixed(1)}%
+                                </p>
+                              </div>
+                              <div
+                                aria-hidden="true"
+                                className="h-2 bg-slate-100"
+                              >
+                                <div
+                                  className="h-full bg-emerald-700 transition-[width] duration-700 ease-out motion-reduce:transition-none"
+                                  style={{ width: percent + "%" }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                  {race.effectiveStatus === "ongoing" && (
+                    <Link
+                      href={"/voter/elections/" + race.id}
+                      className="mt-6 inline-block text-sm font-semibold text-emerald-800"
+                    >
+                      Check eligibility & vote
+                    </Link>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}

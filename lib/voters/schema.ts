@@ -55,7 +55,14 @@ export type VoterRecord = VoterInput & {
 };
 
 export function normalizeVoterInput(input: VoterInput): VoterInput {
-  const key = (value?: string) => value?.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") ?? "";
+  const key = (value?: string) =>
+    value
+      ?.normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") ?? "";
   return {
     ...input,
     voterId: input.voterId.toUpperCase(),
@@ -83,6 +90,10 @@ export function normalizeVoterInput(input: VoterInput): VoterInput {
   };
 }
 
-export function getVoterFullName(voter: Pick<VoterInput, "firstName" | "middleName" | "surname">) {
-  return [voter.firstName, voter.middleName, voter.surname].filter(Boolean).join(" ");
+export function getVoterFullName(
+  voter: Pick<VoterInput, "firstName" | "middleName" | "surname">,
+) {
+  return [voter.firstName, voter.middleName, voter.surname]
+    .filter(Boolean)
+    .join(" ");
 }

@@ -1,3 +1,5 @@
+import { sendPasswordResetEmail } from "@/lib/password-reset-email";
+import { allowActivation } from "@/lib/request-security";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
@@ -6,7 +8,10 @@ import { admin } from "better-auth/plugins";
 import { z } from "zod";
 
 import { getDatabase, mongoClient } from "@/lib/db/mongodb";
-import { findRegistrationMatch, linkVoterToUser } from "@/lib/voters/repository";
+import {
+  findRegistrationMatch,
+  linkVoterToUser,
+} from "@/lib/voters/repository";
 
 const signUpIdentitySchema = z.object({
   voterId: z.string().trim().min(1),
@@ -21,17 +26,48 @@ export const auth = betterAuth({
     client: mongoClient,
     transaction: false,
   }),
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 10 },
+      "/request-password-reset": { window: 60, max: 3 },
+      "/reset-password": { window: 60, max: 5 },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
     autoSignIn: true,
+    resetPasswordTokenExpiresIn: 30 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      await sendPasswordResetEmail(user.email, url);
+    },
   },
   user: {
     modelName: "users",
     additionalFields: {
-      voterId: { type: "string", required: false, input: true, returned: false },
-      surname: { type: "string", required: false, input: true, returned: false },
-      dateOfBirth: { type: "string", required: false, input: true, returned: false },
+      voterId: {
+        type: "string",
+        required: false,
+        input: true,
+        returned: false,
+      },
+      surname: {
+        type: "string",
+        required: false,
+        input: true,
+        returned: false,
+      },
+      dateOfBirth: {
+        type: "string",
+        required: false,
+        input: true,
+        returned: false,
+      },
     },
   },
   session: { modelName: "sessions" },
@@ -48,20 +84,29 @@ export const auth = betterAuth({
         });
       }
 
+      if (!(await allowActivation(identity.data.voterId)))
+        throw new APIError("TOO_MANY_REQUESTS", {
+          message:
+            "Too many activation attempts. Please wait before trying again.",
+        });
+      await getDatabase()
+        .collection("users")
+        .createIndex({ email: 1 }, { unique: true, name: "unique_auth_email" });
       const voter = await findRegistrationMatch(identity.data);
       if (!voter) {
         throw new APIError("BAD_REQUEST", {
-          message: "The information provided does not match the electoral register.",
+          message:
+            "The information provided does not match the electoral register.",
         });
       }
       if (voter.status !== "active") {
         throw new APIError("FORBIDDEN", {
-          message: "This voter record is not currently active.",
+          message: "Activation could not be completed with these details.",
         });
       }
       if (voter.authUserId) {
         throw new APIError("CONFLICT", {
-          message: "An account has already been activated for this voter.",
+          message: "Activation could not be completed with these details.",
         });
       }
 
