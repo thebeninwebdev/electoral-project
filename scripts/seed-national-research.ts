@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import mongoose from "mongoose";
 import { Candidate, ElectionEvent, ElectionGeography, ElectionRace, PoliticalParty } from "../models/election-domain";
 import { normalizeGeoKey, scopedKey } from "../lib/elections/domain";
+import { ResearchTally } from "../models/research-tally";
 
 loadEnvConfig(process.cwd());
 const geography = JSON.parse(readFileSync("data/nigeria-states-lgas.json", "utf8")) as Record<string, string[]>;
@@ -10,6 +11,15 @@ const FCT = "Federal Capital Territory";
 const states = Object.keys(geography).filter((state) => state !== FCT).sort();
 const offCycle = new Set(["Anambra", "Bayelsa", "Edo", "Ekiti", "Imo", "Kogi", "Ondo", "Osun"]);
 const namespace = "research-nationwide-v1";
+const publishedAt = new Date("2026-09-15T19:00:00+01:00");
+function illustrativeVotes(office: Office, index: number, ballotPosition: number) {
+  // Fixed values only. Not cast ballots, sampled opinions, or actual turnout.
+  const base = office === "PRESIDENT" ? 32000
+    : office === "GOVERNOR" ? 3800
+    : 360;
+  const variation = (index * 37 + ballotPosition * 83 + 11) % 130;
+  return base + (variation - 50) * Math.max(1, Math.round(base / 330));
+}
 type Status = "completed";
 type Category = "federal" | "state" | "local";
 type Office = "PRESIDENT" | "GOVERNOR" | "LOCAL_GOVERNMENT_CHAIRMAN" | "AREA_COUNCIL_CHAIRMAN";
@@ -138,7 +148,7 @@ async function apply(plan: ReturnType<typeof buildPlan>) {
         areaCouncil: r.office === "AREA_COUNCIL_CHAIRMAN" ? r.council : undefined,
         areaCouncilKey: r.office === "AREA_COUNCIL_CHAIRMAN" ? normalizeGeoKey(r.council) : undefined,
         status: r.window.status, startsAt: r.window.start, endsAt: r.window.end,
-        displayOrder: i, isDemo: true, resultsPublishedAt: null,
+        displayOrder: i, isDemo: true, resultsPublishedAt: publishedAt,
       } }, upsert: true,
     } })), { ordered: false });
     const raceRows = await ElectionRace().find({ electionEventId: { $in: [...eventIds.values()] } }).select("_id electionEventId office scopeKey").lean();
@@ -158,7 +168,33 @@ async function apply(plan: ReturnType<typeof buildPlan>) {
       } }, upsert: true } };
     }));
     await Candidate().bulkWrite(candidates, { ordered: false });
-    console.log(JSON.stringify({ seeded: true, database, geographies: geo.length, events: plan.events.length, races: plan.races.length, candidates: candidates.length, ballotsCreated: 0 }, null, 2));
+    const candidateRows = await Candidate()
+      .find({ electionRaceId: { $in: [...raceIds.values()] } })
+      .select("_id electionRaceId ballotPosition").lean();
+    if (candidateRows.length !== plan.races.length * parties.length)
+      throw new Error("Candidate count mismatch; refusing to generate misleading result totals.");
+    const indexByRace = new Map(plan.races.map((race, index) => [
+      String(raceIds.get(String(eventIds.get(race.eventSlug)) + "|" + race.office + "|" + scope(race))), index,
+    ]));
+    await ResearchTally().bulkWrite(candidateRows.map((candidate) => {
+      const index = indexByRace.get(String(candidate.electionRaceId));
+      if (index === undefined) throw new Error("Candidate is not assigned to a recognised race.");
+      return { updateOne: {
+        filter: { raceId: candidate.electionRaceId, candidateId: candidate._id },
+        update: { $setOnInsert: {
+          raceId: candidate.electionRaceId,
+          candidateId: candidate._id,
+          votes: illustrativeVotes(plan.races[index].office, index, candidate.ballotPosition),
+          fixture: namespace,
+        } },
+        upsert: true,
+      } };
+    }), { ordered: false });
+    console.log(JSON.stringify({
+      seeded: true, database, geographies: geo.length, events: plan.events.length,
+      races: plan.races.length, candidates: candidates.length,
+      fictionalResultRows: candidateRows.length, ballotsCreated: 0,
+    }, null, 2));
   } finally {
     await mongoose.disconnect();
   }
@@ -170,7 +206,7 @@ async function main() {
     out[race.office] = (out[race.office] ?? 0) + 1;
     return out;
   }, {});
-  console.log(JSON.stringify({ mode: process.argv.includes("--apply") ? "apply" : "dry-run", geographicUnits: 774, events: plan.events.length, racesByOffice: offices, fictionalCandidates: plan.races.length * parties.length, actualVoteRecordsWritten: 0, note: "Fictional scenario: September 15, 2026, 08:00 to 17:00 WAT. All races remain closed. Replay functionality and published fictional results still require implementation." }, null, 2));
+  console.log(JSON.stringify({ mode: process.argv.includes("--apply") ? "apply" : "dry-run", geographicUnits: 774, events: plan.events.length, racesByOffice: offices, fictionalCandidates: plan.races.length * parties.length, fictionalResultRows: plan.races.length * parties.length, actualVoteRecordsWritten: 0, note: "Fictional scenario: September 15, 2026, 08:00 to 17:00 WAT. All races remain closed. Replay functionality and published fictional results still require implementation." }, null, 2));
   if (process.argv.includes("--apply")) await apply(plan);
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });
