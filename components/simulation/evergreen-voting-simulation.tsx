@@ -1,37 +1,12 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
+import { SAMPLE_CANDIDATES, SAMPLE_TOTAL } from "@/lib/simulation/demo-data";
 
 const KEY = "electoral-project:evergreen-simulation:v1";
-const CANDIDATES = [
-  {
-    id: "a",
-    name: "Candidate A",
-    party: "Learning Alliance",
-    platform: "Expand rural libraries and teacher training.",
-    votes: 142,
-  },
-  {
-    id: "b",
-    name: "Candidate B",
-    party: "Transit Union",
-    platform: "Connect farming communities to regional markets.",
-    votes: 118,
-  },
-  {
-    id: "c",
-    name: "Candidate C",
-    party: "Water Coalition",
-    platform: "Fund community wells and water testing.",
-    votes: 97,
-  },
-] as const;
-
+const CANDIDATES = SAMPLE_CANDIDATES;
 type CandidateId = (typeof CANDIDATES)[number]["id"];
-const sampleTotal = CANDIDATES.reduce(
-  (sum, candidate) => sum + candidate.votes,
-  0,
-);
+const sampleTotal = SAMPLE_TOTAL;
 
 function readChoice() {
   try {

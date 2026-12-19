@@ -11,6 +11,7 @@ export type ResultEvent = {
     effectiveStatus: string;
     resultState: string;
     turnout: number | null;
+    resultSource?: "fictional_fixture" | "recorded_ballots";
     candidates: { id: string; fullName: string; votes: number }[];
   }[];
 };

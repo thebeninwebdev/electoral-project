@@ -14,7 +14,7 @@ type Event = {
     endsAt: Date | string;
   }[];
 };
-export function VoterRaces({ events }: { events: Event[] }) {
+export function VoterRaces({ events, demoVoter = false }: { events: Event[]; demoVoter?: boolean }) {
   return events.length ? (
     <div className="space-y-6">
       {events.map((event) => (
@@ -50,6 +50,10 @@ export function VoterRaces({ events }: { events: Event[] }) {
                   >
                     View ballot
                   </Link>
+                ) : race.effectiveStatus === "completed" && demoVoter ? (
+                  <Link className="portal-button" href={"/voter/practice/" + race.id}>
+                    Replay this election
+                  </Link>
                 ) : (
                   <Status value={race.effectiveStatus} />
                 )}
@@ -62,7 +66,7 @@ export function VoterRaces({ events }: { events: Event[] }) {
   ) : (
     <EmptyState title="No eligible races available">
       Eligible races appear when published and matched to your active electoral
-      record. Check your electoral details if something looks incorrect.
+      record. Completed fictional races can be replayed using a generated demo voter card.
     </EmptyState>
   );
 }

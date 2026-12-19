@@ -8,19 +8,23 @@ export function LiveResults({
   initialEvents,
   activeOnly = false,
   eventId,
+  demoOnly = false,
 }: {
   initialEvents: ResultEvent[] | null;
   activeOnly?: boolean;
   eventId?: string;
+  demoOnly?: boolean;
 }) {
   const { events, updated, failed, connected } = useLiveResults(initialEvents);
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(initialEvents?.[0]?.id ?? "");
   const available = (events ?? []).filter(
     (e) =>
       (!eventId || e.id === eventId) &&
+      (!demoOnly || e.isDemo) &&
       (!activeOnly || e.effectiveStatus === "ongoing"),
   );
   const shown = available.filter((e) => !filter || e.id === filter);
+  const showLive = available.some((event) => event.effectiveStatus === "ongoing");
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -30,11 +34,13 @@ export function LiveResults({
             failed ? "text-sm text-amber-800" : "text-sm text-slate-600"
           }
         >
-          {failed
-            ? "Updates temporarily unavailable. Showing the last available counts; retrying automatically."
-            : connected
-              ? "Live connection - counts update as votes arrive."
-              : "Connecting to live updates. Counts refresh every 30 seconds while reconnecting."}
+          {!showLive
+            ? "Archived fictional results · Replay votes are isolated and never change these figures."
+            : failed
+              ? "Updates temporarily unavailable. Showing the last available counts; retrying automatically."
+              : connected
+                ? "Live connection - counts update as votes arrive."
+                : "Connecting to live updates. Counts refresh every 30 seconds while reconnecting."}
           {updated && (
             <span className="block mt-1">
               Last updated{" "}
@@ -91,8 +97,10 @@ export function LiveResults({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <h3 className="text-lg font-semibold">{race.title}</h3>
                     <span className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold">
-                      {race.resultState === "live"
-                        ? "Live - provisional"
+                      {race.resultSource === "fictional_fixture"
+                        ? "Fixed fictional result"
+                        : race.resultState === "live"
+                          ? "Live - provisional"
                         : race.resultState === "published"
                           ? "Published final result"
                           : race.resultState === "provisional"
@@ -107,7 +115,7 @@ export function LiveResults({
                   ) : (
                     <>
                       <p className="my-5 font-semibold tabular-nums">
-                        <AnimatedCount value={race.turnout} /> ballots counted
+                        <AnimatedCount value={race.turnout} /> {race.resultSource === "fictional_fixture" ? "fictional sample votes" : "ballots counted"}
                       </p>
                       <div className="space-y-5">
                         {race.candidates.map((candidate) => {
@@ -122,7 +130,7 @@ export function LiveResults({
                                 </p>
                                 <p className="shrink-0 text-right tabular-nums">
                                   <AnimatedCount value={candidate.votes} />{" "}
-                                  votes
+                                  {race.resultSource === "fictional_fixture" ? "sample votes" : "votes"}
                                   <br />
                                   {percent.toFixed(1)}%
                                 </p>

@@ -3,6 +3,7 @@ import { allowActivation } from "@/lib/request-security";
 import { auth } from "@/lib/auth";
 import { findRegistrationMatchByFullName } from "@/lib/voters/repository";
 import { getVoterFullName, registrationSchema } from "@/lib/voters/schema";
+import { verifyDemoVoterClaim } from "@/lib/voters/demo-card";
 
 export async function POST(request: Request) {
   const blocked = rejectCrossOrigin(request);
@@ -32,7 +33,8 @@ export async function POST(request: Request) {
     parsed.data.voterId,
     parsed.data.fullName,
   );
-  if (!voter || voter.status !== "active" || voter.authUserId)
+  if (!voter || voter.status !== "active" || voter.authUserId ||
+      (voter.isDemo && !verifyDemoVoterClaim(voter, parsed.data.claimToken)))
     return Response.json(
       {
         message:
@@ -41,9 +43,11 @@ export async function POST(request: Request) {
       { status: 400 },
     );
 
+  const headers = new Headers(request.headers);
+  if (voter.isDemo && parsed.data.claimToken) headers.set("x-demo-card-claim", parsed.data.claimToken);
   return auth.api.signUpEmail({
     asResponse: true,
-    headers: request.headers,
+    headers,
     body: {
       name: getVoterFullName(voter),
       email: voter.email,

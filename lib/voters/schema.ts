@@ -3,6 +3,7 @@ import { z } from "zod";
 const trimmedText = z.string().trim().min(1, "This field is required.");
 
 export const voterInputSchema = z.object({
+  isDemo: z.boolean().optional(),
   voterId: trimmedText
     .min(6, "Voter ID must contain at least 6 characters.")
     .max(30, "Voter ID is too long."),
@@ -38,6 +39,7 @@ export const registrationSchema = z
     fullName: trimmedText,
     password: z.string().min(8, "Password must be at least 8 characters."),
     confirmPassword: z.string(),
+    claimToken: z.string().trim().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match.",

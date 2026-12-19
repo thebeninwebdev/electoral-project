@@ -1,173 +1,149 @@
 import Link from "next/link";
-import { LiveResults } from "@/components/elections/live-results";
-import { PublicHeader, Footer, EmptyState } from "@/components/portal";
-import { EventCentre } from "@/components/elections/event-centre";
+import { PublicHeader, Footer } from "@/components/portal";
 import { getStoredElectionResults } from "@/lib/elections/service";
-import { getSession } from "@/lib/auth/authorization";
+
 export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
-  const [session, data] = await Promise.all([
-    getSession().catch(() => null),
-    getStoredElectionResults().catch(() => null),
-  ]);
-  const events = data ?? [];
+  const records = await getStoredElectionResults().catch(() => null);
+  const fictional = (records ?? []).filter((event) => event.isDemo);
+  const races = fictional.flatMap((event) => event.races);
+  const published = races.filter((race) => race.resultState === "published");
+  const presidential = published.find((race) => race.office === "PRESIDENT");
+  const candidates = presidential?.candidates ?? [];
+  const total = presidential?.turnout ?? 0;
   const stats = [
-    [
-      "Open elections",
-      events.filter((e) => e.effectiveStatus === "ongoing").length,
-    ],
-    [
-      "Upcoming",
-      events.filter((e) => e.effectiveStatus === "scheduled").length,
-    ],
-    [
-      "Completed",
-      events.filter((e) => e.effectiveStatus === "completed").length,
-    ],
-  ];
+    ["Fictional elections", fictional.length],
+    ["Geographic races", races.length],
+    ["Published sample results", published.length],
+  ] as const;
+
   return (
     <>
       <PublicHeader />
       <main id="main-content">
         <section className="portal-header border-t border-white/10">
-          <div className="portal-container grid gap-12 py-14 lg:grid-cols-[1.35fr_1fr] lg:py-20">
+          <div className="portal-container grid gap-12 py-14 lg:grid-cols-[1.3fr_1fr] lg:py-20">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">
-                Western Delta University · Academic prototype
+                Western Delta University · Academic research prototype
               </p>
               <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-                How does online voting work?
+                A fictional Nigerian electoral system you can explore
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
-                Try a fictional presidential election without an account. Review a ballot, test a second vote and see how the prototype handles it.
+                Create a demonstration voter card, activate your account, and
+                practise an election relevant to your registered location.
+                Completed elections can always be replayed without changing their published sample results.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/simulation" className="portal-button">
-                  Try the interactive simulation
-                </Link>
-                <Link href="/results" className="portal-secondary">
-                  Explore stored election results
-                </Link>
-                <Link href={session ? "/dashboard" : "/register"} className="portal-secondary">
-                  {session ? "Go to your dashboard" : "Activate voter account"}
-                </Link>
+                <Link href="/voter-card" className="portal-button">Create a demo voter card</Link>
+                <Link href="/login" className="portal-secondary">Sign in</Link>
+                <Link href="#election-results" className="portal-secondary">Explore election results</Link>
               </div>
-              <p className="mt-7 text-xs text-slate-300">
-                Academic prototype - not affiliated with INEC.
+              <p className="mt-7 text-xs leading-6 text-slate-300">
+                All identities, candidates and vote totals are fictional.
+                Not affiliated with or operated by INEC. Historical reference: 15 September 2026.
               </p>
             </div>
             <aside className="self-center border border-white/20">
-              <div className="flex items-center justify-between border-b border-white/20 px-5 py-4">
-                <h2 className="text-sm font-semibold">Election centre</h2>
-                <span className="text-xs text-slate-300">
-                  {data ? "Database records" : "Temporarily unavailable"}
-                </span>
-              </div>
+              <h2 className="border-b border-white/20 px-5 py-4 text-sm font-semibold">
+                Academic election catalogue
+              </h2>
               <dl className="divide-y divide-white/15">
                 {stats.map(([label, count]) => (
-                  <div
-                    key={label}
-                    className="flex items-center justify-between px-5 py-5"
-                  >
+                  <div key={label} className="flex items-center justify-between px-5 py-5">
                     <dt className="text-sm text-slate-300">{label}</dt>
-                    <dd className="text-3xl font-semibold tabular-nums">
-                      {data ? count : "Unavailable"}
-                    </dd>
+                    <dd className="text-3xl font-semibold tabular-nums">{count.toLocaleString("en-NG")}</dd>
                   </div>
                 ))}
               </dl>
               <p className="border-t border-white/20 px-5 py-4 text-xs leading-6 text-slate-300">
-                Public counts update live as votes arrive. Live standings are provisional until final publication.
+                These counts come from MongoDB, not rolling browser examples. Practice replay votes do not affect the catalogue.
               </p>
             </aside>
           </div>
         </section>
-        <section className="portal-container py-14"><h2 className="mb-3 text-3xl font-semibold">Live election counts</h2><p className="mb-6 text-slate-600">All active elections, before collation. These are provisional counts, not declared winners.</p><LiveResults initialEvents={data} activeOnly /></section>
-        <section className="portal-container py-14">
-          <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+
+        <section className="portal-container py-14" id="election-results">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
             <div>
-              <p className="eyebrow">Election notices</p>
-              <h2 className="mt-2 text-3xl font-semibold">
-                Find your next election
+              <p className="eyebrow">Fixed, fictional research dataset</p>
+              <h2 className="mt-2 text-2xl font-semibold sm:text-3xl">
+                Published sample election results
               </h2>
+              <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">
+                Results are fabricated, fixed data for academic evaluation.
+                They are not Nigerian election returns or votes submitted by real people.
+              </p>
             </div>
-            <Link href="/elections" className="font-semibold text-emerald-800">
-              All elections
-            </Link>
+            <Link href="/results" className="portal-button">Browse all results</Link>
           </div>
-          {data ? (
-            <EventCentre events={events.slice(0, 6)} />
+          {presidential ? (
+            <div className="portal-panel">
+              <h3 className="text-xl font-semibold">{presidential.title}</h3>
+              <p className="mt-2 text-sm text-slate-600">
+                Fictional 15 September 2026 scenario · {total.toLocaleString("en-NG")} illustrative votes
+              </p>
+              <div className="mt-8 space-y-6">
+                {candidates.map((candidate) => {
+                  const percent = total ? (candidate.votes / total) * 100 : 0;
+                  return (
+                    <div key={candidate.id}>
+                      <div className="flex flex-wrap justify-between gap-3 text-sm">
+                        <span className="font-semibold">{candidate.fullName}</span>
+                        <span>{candidate.votes.toLocaleString("en-NG")} sample votes · {percent.toFixed(1)}%</span>
+                      </div>
+                      <div className="mt-2 h-2 bg-slate-100" aria-hidden="true">
+                        <div className="h-full bg-emerald-700" style={{ width: percent + "%" }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           ) : (
-            <EmptyState title="Election information is temporarily unavailable">
-              The practice simulation remains available without a database connection.
-            </EmptyState>
+            <div className="portal-panel">
+              <h3 className="font-semibold">Fictional results are not yet available</h3>
+              <p className="mt-3 text-sm leading-7 text-slate-600">
+                The research dataset has not been imported or the database cannot be reached.
+                No results will be invented when database records are unavailable.
+              </p>
+            </div>
           )}
         </section>
+
         <section className="border-y border-slate-200 bg-white">
-          <div className="portal-container py-14">
-            <p className="eyebrow">From register to result</p>
-            <h2 className="mt-3 text-3xl font-semibold">
-              A clear process at every step
-            </h2>
-            <div className="mt-8 grid gap-8 md:grid-cols-3">
-              {[
-                [
-                  "01",
-                  "Verify your account",
-                  "Only an active, unclaimed record in the electoral register can activate a voter account.",
-                ],
-                [
-                  "02",
-                  "Review and cast",
-                  "Your registered geography determines eligible races. Review your choice before confirming.",
-                ],
-                [
-                  "03",
-                  "Confirm participation",
-                  "See submission status without revealing your choice. Watch provisional counts before final publication.",
-                ],
-              ].map(([n, title, body]) => (
-                <div key={n}>
-                  <span className="font-mono text-sm text-emerald-800">
-                    {n}
-                  </span>
-                  <h3 className="mt-3 text-lg font-semibold">{title}</h3>
-                  <p className="mt-2 text-sm leading-7 text-slate-600">
-                    {body}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <Link
-              href="/how-voting-works"
-              className="mt-8 inline-block font-semibold text-emerald-800"
-            >
-              Understand the voting process
-            </Link>
+          <div className="portal-container grid gap-6 py-14 md:grid-cols-3">
+            {[
+              ["01", "Generate a fictional voter card", "Select your Nigerian state and local council. Receive an invented demo ID and private activation code.", "/voter-card", "Generate card"],
+              ["02", "Activate your voting account", "Use the issued card details, set a password, and sign in with the demo voter ID.", "/register", "Activate account"],
+              ["03", "Replay a completed election", "Open eligible elections in your dashboard and practise voting without changing historical results.", "/dashboard", "Go to dashboard"],
+            ].map(([number, title, description, href, cta]) => (
+              <article key={number} className="portal-panel">
+                <p className="eyebrow">Step {number}</p>
+                <h3 className="mt-3 text-lg font-semibold">{title}</h3>
+                <p className="mt-3 text-sm leading-7 text-slate-600">{description}</p>
+                <Link href={href} className="mt-5 inline-block font-semibold text-emerald-800 underline">{cta}</Link>
+              </article>
+            ))}
           </div>
         </section>
         <section className="portal-container py-14">
           <div className="portal-panel grid gap-5 md:grid-cols-2">
             <div>
-              <p className="eyebrow">Security & verification</p>
-              <h2 className="mt-3 text-2xl font-semibold">
-                Designed to be understood.
-                <br />
-                Open about its limits.
-              </h2>
+              <p className="eyebrow">Research integrity</p>
+              <h2 className="mt-3 text-2xl font-semibold">What this prototype demonstrates</h2>
             </div>
             <div>
               <p className="text-sm leading-7 text-slate-600">
-                Server-side checks enforce access, electoral eligibility, and
-                voting windows. Database uniqueness prevents repeat
-                participation. This is an academic demonstration, not a
-                production national voting service.
+                The system demonstrates location-scoped voter eligibility, account activation,
+                ballot review, server-side duplicate participation checks, and election lifecycle controls.
+                It is not a certified electoral platform: fictional identity creation does not establish
+                a person&apos;s legal identity, and the original implementation has documented ballot privacy limitations.
               </p>
-              <Link
-                className="mt-4 inline-block font-semibold text-emerald-800"
-                href="/security"
-              >
-                Explore the architecture
+              <Link href="/security" className="mt-4 inline-block font-semibold text-emerald-800 underline">
+                Read the security and research limitations
               </Link>
             </div>
           </div>
