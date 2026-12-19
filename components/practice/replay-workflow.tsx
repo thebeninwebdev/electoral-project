@@ -36,7 +36,8 @@ export function ReplayWorkflow({ raceId, title, candidates }: {
     try {
       const stored = window.sessionStorage.getItem(key);
       if (!stored) return;
-      void load(stored).then((valid) => {
+      const request = Promise.resolve().then(() => load(stored));
+      void request.then((valid) => {
         if (!valid) window.sessionStorage.removeItem(key);
       });
     } catch {
@@ -87,7 +88,7 @@ export function ReplayWorkflow({ raceId, title, candidates }: {
       <div className="border-l-4 border-amber-500 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
         <strong>Replay only.</strong> This election closed in the fictional September 2026 scenario.
         The replay uses its candidates but records any practice choice in separate temporary
-        collections. It cannot alter the election's published results.
+        collections. It cannot alter the election&apos;s published results.
       </div>
       <h2 className="text-xl font-semibold">{title}</h2>
       {message && <p role="status" className="rounded border border-slate-200 bg-white p-4 text-sm">{message}</p>}
