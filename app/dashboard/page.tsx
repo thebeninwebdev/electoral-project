@@ -29,6 +29,12 @@ export default async function DashboardPage() {
       ),
     }))
     .filter((e) => e.races.length);
+  const replays = data.voter.isDemo ? data.events
+    .map((e) => ({
+      ...e,
+      races: e.races.filter((r) => r.effectiveStatus === "completed" && r.isDemo),
+    }))
+    .filter((e) => e.races.length) : [];
   return (
     <AppShell>
       <p className="eyebrow">Voter overview</p>
@@ -84,7 +90,15 @@ export default async function DashboardPage() {
         </div>
       </div>
       <h2 className="mb-5 text-2xl font-semibold">Ready for your ballot</h2>
-      <VoterRaces events={open} demoVoter={data.voter.isDemo === true} />
+      {open.length > 0 ? <VoterRaces events={open} demoVoter={data.voter.isDemo === true} /> : (
+        <p className="portal-panel text-sm text-slate-600">There are no open elections at the moment. Completed fictional elections remain available for practice replay below.</p>
+      )}
+      {replays.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-5 text-2xl font-semibold">Practice completed elections</h2>
+          <VoterRaces events={replays} demoVoter />
+        </section>
+      )}
       <p className="mt-4 text-sm text-slate-600">If all elections have closed, open <strong>All my elections</strong> to replay a completed fictional election.</p>
       <Link
         href="/voter/elections"
