@@ -41,6 +41,7 @@ type VoterDashboard = {
     | "ward"
     | "pollingUnit"
     | "registrationStatus"
+    | "isDemo"
     | "status"
     | "isEligible"
   >;
@@ -213,6 +214,7 @@ export async function getVoterElectionDashboard(): Promise<VoterDashboard | null
       ward: context.voter.ward,
       pollingUnit: context.voter.pollingUnit,
       registrationStatus: context.voter.registrationStatus,
+      isDemo: context.voter.isDemo === true,
       status: context.voter.status,
       isEligible: context.voter.isEligible,
     },
