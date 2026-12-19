@@ -40,14 +40,14 @@ export default async function HomePage() {
                 <br />Every vote counted.
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
-                Follow vote counts across all active elections as ballots arrive. No account is needed to view the provisional standings before collation.
+                Explore a secure-voting research prototype through an always-available fictional election simulation. Separately, examine recorded election results and the documented engineering limitations.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link
-                  href="/results"
-                  className="portal-button"
-                >
-                  View live vote counts
+                <Link href="/simulation" className="portal-button">
+                  Try the interactive simulation
+                </Link>
+                <Link href="/results" className="portal-secondary">
+                  Explore stored election results
                 </Link>
                 <Link href={session ? "/dashboard" : "/register"} className="portal-secondary">
                   {session ? "Go to your dashboard" : "Activate voter account"}
