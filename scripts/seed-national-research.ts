@@ -53,7 +53,7 @@ function buildPlan() {
       if (council && selected.length < 494) selected.push({ state, council });
     }
   }
-  for (const [i, state] of states.entries()) {
+  for (const state of states) {
     const win = fixedWindow;
     const slug = namespace + "-local-" + normalizeGeoKey(state);
     events.push({ ...win, slug, title: "Fictional " + state + " Local Council Elections", category: "local", state, scope: state + " State", authority: state + " State Independent Electoral Commission (simulated reference)" });
