@@ -9,30 +9,30 @@ const geography = JSON.parse(readFileSync("data/nigeria-states-lgas.json", "utf8
 const FCT = "Federal Capital Territory";
 const states = Object.keys(geography).filter((state) => state !== FCT).sort();
 const offCycle = new Set(["Anambra", "Bayelsa", "Edo", "Ekiti", "Imo", "Kogi", "Ondo", "Osun"]);
-const day = 86400000;
 const namespace = "research-nationwide-v1";
-type Status = "scheduled" | "ongoing" | "completed";
+type Status = "completed";
 type Category = "federal" | "state" | "local";
 type Office = "PRESIDENT" | "GOVERNOR" | "LOCAL_GOVERNMENT_CHAIRMAN" | "AREA_COUNCIL_CHAIRMAN";
 type Window = { start: Date; end: Date; status: Status };
 type EventPlan = Window & { slug: string; title: string; category: Category; state?: string; scope: string; authority: string };
 type RacePlan = { eventSlug: string; office: Office; title: string; state?: string; council?: string; window: Window };
 
-function windowFor(status: Status, now: Date, offset = 0): Window {
-  const t = now.getTime();
-  if (status === "completed") return { status, start: new Date(t - (22 + offset) * day), end: new Date(t - (21 + offset) * day) };
-  if (status === "ongoing") return { status, start: new Date(t - (4 + offset) * 3600000), end: new Date(t + (30 - offset) * 3600000) };
-  return { status, start: new Date(t + (10 + offset) * day), end: new Date(t + (11 + offset) * day) };
-}
+// Fixed fictional research scenario dated to the owner's September 2026 project defence.
+// This is not a historical Nigerian general election or evidence of when software was deployed.
+const fixedWindow: Window = {
+  status: "completed",
+  start: new Date("2026-09-15T08:00:00+01:00"),
+  end: new Date("2026-09-15T17:00:00+01:00"),
+};
 
-function buildPlan(now = new Date()) {
+function buildPlan() {
   const total = Object.values(geography).reduce((n, lg) => n + lg.length, 0);
   if (states.length !== 36 || Object.keys(geography).length !== 37 || total !== 774 || geography[FCT].length !== 6) {
     throw new Error("Geography fixture must contain 36 states and six FCT area councils (774 units).");
   }
   const events: EventPlan[] = [];
   const races: RacePlan[] = [];
-  const fed = windowFor("scheduled", now, 1);
+  const fed = fixedWindow;
   const federal = namespace + "-presidential";
   events.push({ ...fed, slug: federal, title: "Fictional Nigerian Presidential Election", category: "federal", scope: "Nigeria", authority: "INEC (simulated reference)" });
   races.push({ eventSlug: federal, office: "PRESIDENT", title: "Presidential Election (Fictional)", window: fed });
@@ -40,7 +40,7 @@ function buildPlan(now = new Date()) {
   if (governorshipStates.length !== 28) throw new Error("Expected 28 regular-cycle governorship states.");
   for (const state of governorshipStates) {
     const slug = namespace + "-governor-" + normalizeGeoKey(state);
-    const win = windowFor("scheduled", now, 3);
+    const win = fixedWindow;
     events.push({ ...win, slug, title: "Fictional " + state + " Governorship Election", category: "state", state, scope: state + " State", authority: "INEC (simulated reference)" });
     races.push({ eventSlug: slug, office: "GOVERNOR", title: state + " Governorship (Fictional)", state, window: win });
   }
@@ -54,15 +54,14 @@ function buildPlan(now = new Date()) {
     }
   }
   for (const [i, state] of states.entries()) {
-    const status: Status = i % 3 === 0 ? "ongoing" : i % 3 === 1 ? "scheduled" : "completed";
-    const win = windowFor(status, now, i % 4);
+    const win = fixedWindow;
     const slug = namespace + "-local-" + normalizeGeoKey(state);
     events.push({ ...win, slug, title: "Fictional " + state + " Local Council Elections", category: "local", state, scope: state + " State", authority: state + " State Independent Electoral Commission (simulated reference)" });
     for (const { council } of selected.filter((entry) => entry.state === state)) {
       races.push({ eventSlug: slug, office: "LOCAL_GOVERNMENT_CHAIRMAN", title: council + " Chairmanship (Fictional)", state, council, window: win });
     }
   }
-  const fct = windowFor("ongoing", now);
+  const fct = fixedWindow;
   const fctSlug = namespace + "-fct-councils";
   events.push({ ...fct, slug: fctSlug, title: "Fictional FCT Area Council Elections", category: "local", state: "FCT", scope: FCT, authority: "INEC (simulated reference)" });
   for (const label of geography[FCT]) {
@@ -171,7 +170,7 @@ async function main() {
     out[race.office] = (out[race.office] ?? 0) + 1;
     return out;
   }, {});
-  console.log(JSON.stringify({ mode: process.argv.includes("--apply") ? "apply" : "dry-run", geographicUnits: 774, events: plan.events.length, racesByOffice: offices, fictionalCandidates: plan.races.length * parties.length, actualVoteRecordsWritten: 0, note: "Fictional calendar dates are relative to first seeding; completed races stay closed. Permanent browser practice remains independently restartable." }, null, 2));
+  console.log(JSON.stringify({ mode: process.argv.includes("--apply") ? "apply" : "dry-run", geographicUnits: 774, events: plan.events.length, racesByOffice: offices, fictionalCandidates: plan.races.length * parties.length, actualVoteRecordsWritten: 0, note: "Fictional scenario: September 15, 2026, 08:00 to 17:00 WAT. All races remain closed. Replay functionality and published fictional results still require implementation." }, null, 2));
   if (process.argv.includes("--apply")) await apply(plan);
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });
