@@ -24,6 +24,7 @@ import {
   PoliticalParty,
 } from "@/models/election-domain";
 import { AnonymousBallot, RaceParticipation } from "@/models/race-vote";
+import { ResearchTally } from "@/models/research-tally";
 import { getVoterModel, type VoterDocument } from "@/models/voter";
 import type {
   ElectionEventData,
@@ -69,6 +70,7 @@ type PublicResultEvent = ElectionEventData & {
       resultsPublished: boolean;
       resultState: ReturnType<typeof resultState>;
       turnout: number | null;
+      resultSource?: "fictional_fixture" | "recorded_ballots";
       candidates: Array<CandidateData & { id: string; votes: number }>;
     }
   >;
@@ -463,7 +465,7 @@ export async function getRaceResults(raceId: string) {
   const state = resultState(race, event);
   if (state === "unavailable")
     return { restricted: true, status };
-  const [candidates, tallies] = await Promise.all([
+  const [candidates, tallies, fictionalTallies] = await Promise.all([
     Candidate()
       .find({ electionRaceId: raceId })
       .sort({ ballotPosition: 1 })
@@ -473,14 +475,21 @@ export async function getRaceResults(raceId: string) {
       { $match: { raceId: new Types.ObjectId(raceId) } },
       { $group: { _id: "$candidateId", votes: { $sum: 1 } } },
     ]),
+    race.isDemo && state === "published"
+      ? ResearchTally().find({ raceId: new Types.ObjectId(raceId) }).lean()
+      : Promise.resolve([]),
   ]);
+  const isFixture = fictionalTallies.length > 0;
   const tally = new Map<string, number>(
-    tallies.map((item) => [id(item._id), item.votes]),
+    isFixture
+      ? fictionalTallies.map((item) => [id(item.candidateId), item.votes])
+      : tallies.map((item) => [id(item._id), item.votes]),
   );
-  const turnout = tallies.reduce((sum, item) => sum + item.votes, 0);
+  const turnout = [...tally.values()].reduce((sum, votes) => sum + votes, 0);
   return plain({
     resultState: state,
     resultsPublished: state === "published",
+    resultSource: isFixture ? "fictional_fixture" : "recorded_ballots",
     race: { ...race, id: id(race._id), effectiveStatus: status },
     turnout,
     candidates: candidates.map((candidate) => ({
@@ -505,7 +514,7 @@ export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
     return event && resultState(race, event) !== "unavailable";
   });
   const raceIds = visible.map((race) => race._id);
-  const [candidates, tallies] = await Promise.all([
+  const [candidates, tallies, fictionalTallies] = await Promise.all([
     Candidate()
       .find({ electionRaceId: { $in: raceIds } })
       .sort({ ballotPosition: 1 })
@@ -520,6 +529,7 @@ export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
         },
       },
     ]),
+    ResearchTally().find({ raceId: { $in: raceIds } }).lean(),
   ]);
   const counts = new Map(
     tallies.map((item) => [
@@ -527,6 +537,10 @@ export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
       item.votes as number,
     ]),
   );
+  const fictionalCounts = new Map(
+    fictionalTallies.map((item) => [id(item.raceId) + ":" + id(item.candidateId), item.votes]),
+  );
+  const fixtureRaceIds = new Set(fictionalTallies.map((item) => id(item.raceId)));
   const visibleIds = new Set(visible.map((race) => id(race._id)));
   return plain(
     events.map((event) => ({
@@ -536,6 +550,7 @@ export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
         .map((race) => {
           const available = visibleIds.has(id(race._id));
           const state = resultState(race, event);
+          const isFixture = Boolean(race.isDemo && state === "published" && fixtureRaceIds.has(id(race._id)));
           const results = available
             ? candidates
                 .filter(
@@ -545,7 +560,7 @@ export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
                   ...candidate,
                   id: id(candidate._id),
                   votes:
-                    counts.get(id(race._id) + ":" + id(candidate._id)) ?? 0,
+                    (isFixture ? fictionalCounts : counts).get(id(race._id) + ":" + id(candidate._id)) ?? 0,
                 }))
             : [];
           return {
@@ -554,6 +569,7 @@ export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
             effectiveStatus: raceStatus(race, event),
             resultsPublished: state === "published",
             resultState: state,
+            resultSource: isFixture ? "fictional_fixture" : "recorded_ballots",
             turnout: available
               ? results.reduce((sum, candidate) => sum + candidate.votes, 0)
               : null,
