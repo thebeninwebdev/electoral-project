@@ -140,7 +140,7 @@ export default async function HomePage() {
                 The system demonstrates location-scoped voter eligibility, account activation,
                 ballot review, server-side duplicate participation checks, and election lifecycle controls.
                 It is not a certified electoral platform: fictional identity creation does not establish
-                a person's legal identity, and the original implementation has documented ballot privacy limitations.
+                a person&apos;s legal identity, and the original implementation has documented ballot privacy limitations.
               </p>
               <Link href="/security" className="mt-4 inline-block font-semibold text-emerald-800 underline">
                 Read the security and research limitations
