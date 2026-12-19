@@ -11,7 +11,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 
-type LoginValues = { email: string; password: string };
+type LoginValues = { identifier: string; password: string };
 
 export function LoginForm() {
   const router = useRouter();
@@ -24,13 +24,18 @@ export function LoginForm() {
 
   const onSubmit = async (values: LoginValues) => {
     try {
-      const { error } = await authClient.signIn.email({
-        email: values.email,
-        password: values.password,
-      });
-      if (error) {
+      const isEmail = values.identifier.includes("@");
+      let failed = false;
+      if (isEmail) {
+        const { error } = await authClient.signIn.email({ email: values.identifier, password: values.password });
+        failed = Boolean(error);
+      } else {
+        const response = await fetch("/api/voter/sign-in", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voterId: values.identifier, password: values.password }) });
+        failed = !response.ok;
+      }
+      if (failed) {
         setError("root.server", {
-          message: "The email or password is incorrect.",
+          message: "The voter ID/email or password is incorrect.",
         });
         return;
       }
@@ -46,16 +51,16 @@ export function LoginForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
       <div className="grid gap-2">
-        <Label htmlFor="email">Email Address</Label>
+        <Label htmlFor="identifier">Demo Voter ID or Email</Label>
         <Input
-          id="email"
-          type="email"
-          autoComplete="email"
-          aria-invalid={Boolean(errors.email)}
-          {...register("email", { required: "Email address is required." })}
+          id="identifier"
+          type="text"
+          autoComplete="username"
+          aria-invalid={Boolean(errors.identifier)}
+          {...register("identifier", { required: "Enter your voter ID or email." })}
         />
-        {errors.email ? (
-          <p className="text-xs text-red-600">{errors.email.message}</p>
+        {errors.identifier ? (
+          <p className="text-xs text-red-600">{errors.identifier.message}</p>
         ) : null}
       </div>
       <div className="grid gap-2">
