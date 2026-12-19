@@ -41,6 +41,7 @@ export async function PublicHeader() {
         >
           {[
             ["/elections", "Elections"],
+            ["/simulation", "Try simulation"],
             ["/how-voting-works", "How voting works"],
             ["/results", "Results"],
             ["/security", "Security & verification"],
