@@ -13,7 +13,9 @@
     "verify:elections": "tsx scripts/verify-elections.ts",
     "verify:security": "tsx scripts/verify-security.ts",
     "verify:api": "tsx scripts/verify-api.ts",
-    "verify:realtime": "node --test scripts/verify-realtime.mjs"
+    "verify:realtime": "node --test scripts/verify-realtime.mjs",
+    "research:seed:plan": "tsx scripts/seed-national-research.ts",
+    "research:seed:apply": "tsx scripts/seed-national-research.ts --apply"
   },
   "dependencies": {
     "@better-auth/mongo-adapter": "^1.6.23",
