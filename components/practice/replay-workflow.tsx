@@ -33,11 +33,15 @@ export function ReplayWorkflow({ raceId, title, candidates }: {
   }, []);
 
   useEffect(() => {
-    const stored = window.sessionStorage.getItem(key);
-    if (!stored) return;
-    void load(stored).then((valid) => {
-      if (!valid) window.sessionStorage.removeItem(key);
-    });
+    try {
+      const stored = window.sessionStorage.getItem(key);
+      if (!stored) return;
+      void load(stored).then((valid) => {
+        if (!valid) window.sessionStorage.removeItem(key);
+      });
+    } catch {
+      // Browser storage is optional; visitors may still start new sessions.
+    }
   }, [key, load]);
 
   async function begin() {
@@ -51,7 +55,7 @@ export function ReplayWorkflow({ raceId, title, candidates }: {
       if (!response.ok) throw new Error(body.message || "The replay could not be started.");
       setSessionId(body.sessionId);
       setResult(null); setLastCandidateId("");
-      window.sessionStorage.setItem(key, body.sessionId);
+      try { window.sessionStorage.setItem(key, body.sessionId); } catch {}
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not start replay.");
     } finally { setStarting(false); }
