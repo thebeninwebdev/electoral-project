@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { LoaderCircle } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 
@@ -15,6 +16,7 @@ type VerificationFormValues = {
   fullName: string;
   password: string;
   confirmPassword: string;
+  claimToken: string;
 };
 
 type FormFieldProps = {
@@ -56,10 +58,21 @@ export function VoterVerificationForm() {
     handleSubmit,
     control,
     setError,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<VerificationFormValues>();
 
   const password = useWatch({ control, name: "password" });
+  useEffect(() => {
+    try {
+      const card = JSON.parse(window.sessionStorage.getItem("electoral-project:generated-voter-card:v1") || "null");
+      if (card?.voterId && card?.fullName && card?.claimToken) {
+        setValue("voterId", card.voterId);
+        setValue("fullName", card.fullName);
+        setValue("claimToken", card.claimToken);
+      }
+    } catch { /* User may enter a saved card manually. */ }
+  }, [setValue]);
 
   const onSubmit = async (values: VerificationFormValues) => {
     try {
@@ -78,6 +91,7 @@ export function VoterVerificationForm() {
         return;
       }
 
+      try { window.sessionStorage.removeItem("electoral-project:generated-voter-card:v1"); } catch {}
       router.push("/dashboard");
       router.refresh();
     } catch {
@@ -123,6 +137,14 @@ export function VoterVerificationForm() {
         />
       </FormField>
 
+      <FormField
+        id="claimToken"
+        label="Demo Card Activation Code"
+        error={errors.claimToken?.message}
+        helperText="Required only for a fictional voter card generated on this website. Keep this code private."
+      >
+        <Input id="claimToken" type="text" autoComplete="off" placeholder="Enter the code shown on your demo card" {...register("claimToken")} />
+      </FormField>
       <FormField
         id="password"
         label="Password"
