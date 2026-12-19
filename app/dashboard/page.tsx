@@ -84,7 +84,8 @@ export default async function DashboardPage() {
         </div>
       </div>
       <h2 className="mb-5 text-2xl font-semibold">Ready for your ballot</h2>
-      <VoterRaces events={open} />
+      <VoterRaces events={open} demoVoter={data.voter.isDemo === true} />
+      <p className="mt-4 text-sm text-slate-600">If all elections have closed, open <strong>All my elections</strong> to replay a completed fictional election.</p>
       <Link
         href="/voter/elections"
         className="mt-6 inline-block font-semibold text-emerald-800"
