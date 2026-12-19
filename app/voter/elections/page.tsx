@@ -14,7 +14,7 @@ export default async function ElectionsPage() {
         Your active record, verification status, and registered geography
         determine eligibility. Each race has its own ballot.
       </p>
-      <VoterRaces events={data.events} />
+      <VoterRaces events={data.events} demoVoter={data.voter.isDemo === true} />
     </AppShell>
   );
 }
