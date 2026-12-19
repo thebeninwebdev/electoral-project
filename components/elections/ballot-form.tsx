@@ -16,9 +16,15 @@ export type BallotCandidate = {
 export function BallotForm({
   raceId,
   candidates,
+  submitEndpoint,
+  practiceMode = false,
+  onSuccess,
 }: {
   raceId: string;
   candidates: BallotCandidate[];
+  submitEndpoint?: string;
+  practiceMode?: boolean;
+  onSuccess?: (candidateId: string) => void | Promise<void>;
 }) {
   const [candidateId, setCandidateId] = useState("");
   const [step, setStep] = useState<"select" | "review" | "success">("select");
@@ -35,7 +41,7 @@ export function BallotForm({
     setSubmitting(true);
     setError("");
     try {
-      const response = await fetch("/api/voter/races/" + raceId + "/vote", {
+      const response = await fetch(submitEndpoint ?? ("/api/voter/races/" + raceId + "/vote"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ candidateId }),
@@ -48,8 +54,10 @@ export function BallotForm({
         );
         return;
       }
+      const successfulCandidateId = candidateId;
       setCandidateId("");
       setStep("success");
+      if (onSuccess) await onSuccess(successfulCandidateId);
       focusHeading();
     } catch {
       setError(
@@ -79,15 +87,16 @@ export function BallotForm({
       <section className="py-8" aria-live="polite">
         <p className="eyebrow">Submission complete</p>
         <h2 ref={heading} tabIndex={-1} className="mt-3 text-2xl font-semibold">
-          Your ballot has been received.
+          {practiceMode ? "Your practice ballot has been recorded." : "Your ballot has been received."}
         </h2>
         <p className="mt-4 leading-7 text-slate-600">
-          Your participation in this race is recorded. Your candidate choice is
-          not displayed in your participation history.
+          {practiceMode
+            ? "The ballot belongs only to this temporary replay. Published election results have not changed."
+            : "Your participation in this race is recorded. Your candidate choice is not displayed in your participation history."}
         </p>
-        <Link className="portal-button mt-6" href="/voter/elections">
+        {!practiceMode && <Link className="portal-button mt-6" href="/voter/elections">
           Back to my elections
-        </Link>
+        </Link>}
       </section>
     );
   return (
@@ -203,8 +212,8 @@ export function BallotForm({
             </p>
           </div>
           <p className="leading-7 text-slate-700">
-            After successful submission, your choice cannot be changed. Confirm
-            only when you are ready.
+            After successful submission, your choice cannot be changed within
+            {practiceMode ? " this practice session." : " this election."} Confirm only when you are ready.
           </p>
           <label className="my-5 flex items-start gap-3 text-sm">
             <input
