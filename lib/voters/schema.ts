@@ -3,7 +3,7 @@ import { z } from "zod";
 const trimmedText = z.string().trim().min(1, "This field is required.");
 
 export const voterInputSchema = z.object({
-  isDemo: z.boolean().optional().default(false),
+  isDemo: z.boolean().optional(),
   voterId: trimmedText
     .min(6, "Voter ID must contain at least 6 characters.")
     .max(30, "Voter ID is too long."),
