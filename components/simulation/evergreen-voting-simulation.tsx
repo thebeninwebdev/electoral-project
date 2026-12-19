@@ -29,7 +29,10 @@ function readDemo(): DemoState {
     const record = value as Partial<DemoState>;
     if (record.votedFor !== null && !isCandidateId(record.votedFor)) return freshDemo();
     if (!record.counts) return freshDemo();
-    if (!CANDIDATES.every(({ id }) => Number.isInteger(record.counts?.[id]) && (record.counts?.[id] ?? -1) >= 0)) {
+    if (!CANDIDATES.every(({ id }) => {
+      const count = record.counts?.[id];
+      return typeof count === "number" && Number.isInteger(count) && count >= 0;
+    })) {
       return freshDemo();
     }
     // This tutorial contains at most one vote per browser session.
