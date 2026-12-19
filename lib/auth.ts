@@ -6,6 +6,7 @@ import { betterAuth } from "better-auth/minimal";
 import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins";
 import { z } from "zod";
+import { verifyDemoVoterClaim } from "@/lib/voters/demo-card";
 
 import { getDatabase, mongoClient } from "@/lib/db/mongodb";
 import {
@@ -98,6 +99,9 @@ export const auth = betterAuth({
           message:
             "The information provided does not match the electoral register.",
         });
+      }
+      if (voter.isDemo && !verifyDemoVoterClaim(voter, ctx.headers?.get("x-demo-card-claim"))) {
+        throw new APIError("BAD_REQUEST", { message: "The demonstration card could not be verified." });
       }
       if (voter.status !== "active") {
         throw new APIError("FORBIDDEN", {
