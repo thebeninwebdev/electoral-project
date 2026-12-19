@@ -2,7 +2,6 @@ import "server-only";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { getVoterModel, type VoterDocument } from "@/models/voter";
 import { normalizeVoterInput } from "@/lib/voters/schema";
-import { getDatabase } from "@/lib/db/mongodb";
 import geography from "@/data/nigeria-states-lgas.json";
 
 type Geography = Record<string, string[]>;
