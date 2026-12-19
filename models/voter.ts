@@ -7,6 +7,8 @@ import type { VoterInput } from "@/lib/voters/schema";
 
 export type VoterDocument = VoterInput & {
   authUserId?: string;
+  isDemo?: boolean;
+  claimTokenHash?: string;
   activatedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
