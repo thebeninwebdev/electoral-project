@@ -4,6 +4,12 @@ Academic prototype for the design and implementation of a secure online voting s
 
 The existing stack is preserved: Next.js App Router, React, TypeScript, Tailwind CSS, Better Auth, MongoDB, and Mongoose.
 
+## Try the research demonstration
+
+Open **`/simulation`** on the running site. No registration, seed data or scheduled election is needed for the walkthrough. Select a fictional candidate, review your ballot, confirm, then attempt a second vote. Restart before sharing the device.
+
+The 2026 Western Delta University project uses authenticated, database-backed elections. The later [evergreen walkthrough and testing guide](docs/evergreen-simulation.md) explains what the browser can demonstrate and where the security boundary lies.
+
 ## Run locally
 
 1. Install the locked dependencies with `npm ci`.

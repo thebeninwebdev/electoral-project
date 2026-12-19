@@ -5,11 +5,15 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 
 export async function PublicHeader() {
   const session = await getSession().catch(() => null);
+  return <PortalHeader signedIn={Boolean(session)} />;
+}
+
+export function PortalHeader({ signedIn = false, practice = false }) {
   return (
     <header className="portal-header">
       <div className="portal-container">
         <div className="flex flex-wrap items-center justify-between gap-4 py-5">
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/" prefetch={false} className="flex items-center gap-3">
             <span className="brand-mark" aria-hidden="true">
               N<span>E</span>P
             </span>
@@ -21,7 +25,9 @@ export async function PublicHeader() {
             </span>
           </Link>
           <div className="flex items-center gap-4 text-sm">
-            {session ? (
+            {practice ? (
+              <span className="text-emerald-200">Academic simulation · No account required</span>
+            ) : signedIn ? (
               <Link className="portal-button" href="/dashboard">
                 Dashboard
               </Link>
@@ -41,6 +47,7 @@ export async function PublicHeader() {
         >
           {[
             ["/elections", "Elections"],
+            ["/simulation", "Try simulation"],
             ["/how-voting-works", "How voting works"],
             ["/results", "Results"],
             ["/security", "Security & verification"],
@@ -48,6 +55,8 @@ export async function PublicHeader() {
           ].map(([href, label]) => (
             <Link
               key={href}
+              prefetch={practice ? false : undefined}
+              aria-current={practice && href === "/simulation" ? "page" : undefined}
               href={href}
               className="hover:text-white hover:underline"
             >
@@ -63,14 +72,14 @@ export function Footer() {
   return (
     <footer className="mt-auto border-t border-slate-200 bg-white">
       <div className="portal-container grid gap-6 py-9 sm:grid-cols-[1fr_2fr]">
-        <Link href="/" className="font-semibold">
+        <Link href="/" prefetch={false} className="font-semibold">
           National Electoral Portal
         </Link>
         <p className="text-sm leading-6 text-slate-600">
           This academic prototype demonstrates electronic voting for Nigerian
           electoral processes. It is not affiliated with or operated by the
           Independent National Electoral Commission (INEC).{" "}
-          <Link href="/security" className="text-emerald-800 underline">
+          <Link href="/security" prefetch={false} className="text-emerald-800 underline">
             Read the security and privacy limitations.
           </Link>
         </p>
