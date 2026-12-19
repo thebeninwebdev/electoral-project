@@ -1,0 +1,32 @@
+name: Research prototype checks
+
+on:
+  push:
+    branches:
+      - feature/evergreen-public-demo-data
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      MONGODB_URI: mongodb://127.0.0.1:27017
+      MONGODB_DB: electoral_research_ci
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: test-only-do-not-use-in-production-000000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Build and check TypeScript
+        run: npm run build
