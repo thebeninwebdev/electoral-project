@@ -14,7 +14,7 @@ export default async function ElectionsPage({ searchParams }: {
     (!category || event.category === category) &&
     (!state || event.stateKey === state),
   );
-  const states = [...new Set((data ?? []).filter((event) => event.isDemo).map((event) => event.stateKey).filter(Boolean))].sort();
+  const states = [...new Set((data ?? []).filter((event) => event.isDemo).map((event) => event.stateKey).filter((value): value is string => typeof value === "string" && value.length > 0))].sort();
 
   return (<>
     <PublicHeader />
