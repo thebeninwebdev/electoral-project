@@ -25,17 +25,15 @@ export function PortalHeader({ signedIn = false, practice = false }) {
             </span>
           </Link>
           <div className="flex items-center gap-4 text-sm">
-            {practice ? (
-              <span className="text-emerald-200">Academic simulation · No account required</span>
-            ) : signedIn ? (
+            {signedIn ? (
               <Link className="portal-button" href="/dashboard">
                 Dashboard
               </Link>
             ) : (
               <>
                 <Link href="/login">Sign in</Link>
-                <Link className="portal-button" href="/register">
-                  Activate account
+                <Link className="portal-button" href="/voter-card">
+                  Get demo voter card
                 </Link>
               </>
             )}
@@ -47,7 +45,7 @@ export function PortalHeader({ signedIn = false, practice = false }) {
         >
           {[
             ["/elections", "Elections"],
-            ["/simulation", "Try simulation"],
+            ["/voter-card", "Voter card"],
             ["/how-voting-works", "How voting works"],
             ["/results", "Results"],
             ["/security", "Security & verification"],
