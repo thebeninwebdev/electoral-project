@@ -1,33 +1,26 @@
 import Link from "next/link";
-import { LiveResults } from "@/components/elections/live-results";
-import { PublicHeader, Footer, EmptyState } from "@/components/portal";
-import { EventCentre } from "@/components/elections/event-centre";
-import { getStoredElectionResults } from "@/lib/elections/service";
-import { getSession } from "@/lib/auth/authorization";
+import { PortalHeader, Footer } from "@/components/portal";
+import {
+  DemoElectionCentre,
+  DemoElectionResults,
+} from "@/components/simulation/demo-election-centre";
+import { getRollingDemoElections } from "@/lib/simulation/demo-data";
+
 export const dynamic = "force-dynamic";
-export default async function HomePage() {
-  const [session, data] = await Promise.all([
-    getSession().catch(() => null),
-    getStoredElectionResults().catch(() => null),
-  ]);
-  const events = data ?? [];
+
+export default function HomePage() {
+  // The portfolio homepage intentionally never queries MongoDB or sessions.
+  // The original database-backed elections remain available on their own pages.
+  const examples = getRollingDemoElections();
   const stats = [
-    [
-      "Open elections",
-      events.filter((e) => e.effectiveStatus === "ongoing").length,
-    ],
-    [
-      "Upcoming",
-      events.filter((e) => e.effectiveStatus === "scheduled").length,
-    ],
-    [
-      "Completed",
-      events.filter((e) => e.effectiveStatus === "completed").length,
-    ],
+    ["Open example", examples.filter((e) => e.effectiveStatus === "ongoing").length],
+    ["Upcoming example", examples.filter((e) => e.effectiveStatus === "scheduled").length],
+    ["Completed example", examples.filter((e) => e.effectiveStatus === "completed").length],
   ];
+
   return (
     <>
-      <PublicHeader />
+      <PortalHeader practice />
       <main id="main-content">
         <section className="portal-header border-t border-white/10">
           <div className="portal-container grid gap-12 py-14 lg:grid-cols-[1.35fr_1fr] lg:py-20">
@@ -36,138 +29,97 @@ export default async function HomePage() {
                 Western Delta University · Academic prototype
               </p>
               <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-                How does online voting work?
+                Explore a fictional election, any time
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
-                Try a fictional presidential election without an account. Review a ballot, test a second vote and see how the prototype handles it.
+                Learn how the undergraduate voting project works. Select a
+                fictional candidate, review a ballot, attempt a second vote and
+                study a completed example without creating an account.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/simulation" className="portal-button">
                   Try the interactive simulation
                 </Link>
-                <Link href="/results" className="portal-secondary">
-                  Explore stored election results
+                <Link href="#example-results" className="portal-secondary">
+                  View fictional results
                 </Link>
-                <Link href={session ? "/dashboard" : "/register"} className="portal-secondary">
-                  {session ? "Go to your dashboard" : "Activate voter account"}
+                <Link href="/elections" className="portal-secondary">
+                  View original election records
                 </Link>
               </div>
               <p className="mt-7 text-xs text-slate-300">
-                Academic prototype - not affiliated with INEC.
+                Educational scenarios only · All candidates and votes are fabricated · Not affiliated with INEC.
               </p>
             </div>
             <aside className="self-center border border-white/20">
               <div className="flex items-center justify-between border-b border-white/20 px-5 py-4">
-                <h2 className="text-sm font-semibold">Election centre</h2>
-                <span className="text-xs text-slate-300">
-                  {data ? "Database records" : "Temporarily unavailable"}
-                </span>
+                <h2 className="text-sm font-semibold">Simulation scenarios</h2>
+                <span className="text-xs text-emerald-200">Always available</span>
               </div>
               <dl className="divide-y divide-white/15">
                 {stats.map(([label, count]) => (
-                  <div
-                    key={label}
-                    className="flex items-center justify-between px-5 py-5"
-                  >
+                  <div key={label} className="flex items-center justify-between px-5 py-5">
                     <dt className="text-sm text-slate-300">{label}</dt>
                     <dd className="text-3xl font-semibold tabular-nums">
-                      {data ? count : "Unavailable"}
+                      {count}
                     </dd>
                   </div>
                 ))}
               </dl>
               <p className="border-t border-white/20 px-5 py-4 text-xs leading-6 text-slate-300">
-                Public counts update live as votes arrive. Live standings are provisional until final publication.
+                These figures count built-in fictional examples, not live or
+                recorded elections. Their illustrative dates advance automatically.
               </p>
             </aside>
           </div>
         </section>
-        <section className="portal-container py-14"><h2 className="mb-3 text-3xl font-semibold">Live election counts</h2><p className="mb-6 text-slate-600">All active elections, before collation. These are provisional counts, not declared winners.</p><LiveResults initialEvents={data} activeOnly /></section>
         <section className="portal-container py-14">
-          <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="eyebrow">Election notices</p>
-              <h2 className="mt-2 text-3xl font-semibold">
-                Find your next election
-              </h2>
-            </div>
-            <Link href="/elections" className="font-semibold text-emerald-800">
-              All elections
-            </Link>
-          </div>
-          {data ? (
-            <EventCentre events={events.slice(0, 6)} />
-          ) : (
-            <EmptyState title="Election information is temporarily unavailable">
-              The practice simulation remains available without a database connection.
-            </EmptyState>
-          )}
+          <DemoElectionCentre elections={examples} />
+        </section>
+        <section className="portal-container pb-14">
+          <DemoElectionResults />
         </section>
         <section className="border-y border-slate-200 bg-white">
           <div className="portal-container py-14">
-            <p className="eyebrow">From register to result</p>
-            <h2 className="mt-3 text-3xl font-semibold">
-              A clear process at every step
+            <p className="eyebrow">Original research implementation</p>
+            <h2 className="mt-3 text-2xl font-semibold">
+              Explore the database-backed project separately
             </h2>
-            <div className="mt-8 grid gap-8 md:grid-cols-3">
-              {[
-                [
-                  "01",
-                  "Verify your account",
-                  "Only an active, unclaimed record in the electoral register can activate a voter account.",
-                ],
-                [
-                  "02",
-                  "Review and cast",
-                  "Your registered geography determines eligible races. Review your choice before confirming.",
-                ],
-                [
-                  "03",
-                  "Confirm participation",
-                  "See submission status without revealing your choice. Watch provisional counts before final publication.",
-                ],
-              ].map(([n, title, body]) => (
-                <div key={n}>
-                  <span className="font-mono text-sm text-emerald-800">
-                    {n}
-                  </span>
-                  <h3 className="mt-3 text-lg font-semibold">{title}</h3>
-                  <p className="mt-2 text-sm leading-7 text-slate-600">
-                    {body}
-                  </p>
-                </div>
-              ))}
+            <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-600">
+              The original 2026 system supports authenticated voters, scheduled
+              elections and MongoDB-backed results. Those records require a
+              working database and valid election windows. The fictional
+              scenarios above are deliberately independent and never insert,
+              edit or reset original ballots.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/elections" className="portal-button">
+                Original election notices
+              </Link>
+              <Link href="/results" className="portal-secondary text-emerald-950">
+                Original recorded results
+              </Link>
             </div>
-            <Link
-              href="/how-voting-works"
-              className="mt-8 inline-block font-semibold text-emerald-800"
-            >
-              Understand the voting process
-            </Link>
           </div>
         </section>
         <section className="portal-container py-14">
           <div className="portal-panel grid gap-5 md:grid-cols-2">
             <div>
-              <p className="eyebrow">Security & verification</p>
+              <p className="eyebrow">Research and verification</p>
               <h2 className="mt-3 text-2xl font-semibold">
-                Designed to be understood.
-                <br />
-                Open about its limits.
+                Designed to be understood, open about limitations
               </h2>
             </div>
             <div>
               <p className="text-sm leading-7 text-slate-600">
-                Server-side checks enforce access, electoral eligibility, and
-                voting windows. Database uniqueness prevents repeat
-                participation. This is an academic demonstration, not a
-                production national voting service.
+                The original project checks access and electoral eligibility
+                on the server. Its database uniqueness rules prevent duplicate
+                participation records. The educational simulation demonstrates
+                the interface only; a browser-local check is not a security
+                guarantee or evidence of election integrity.
               </p>
-              <Link
-                className="mt-4 inline-block font-semibold text-emerald-800"
-                href="/security"
-              >
-                Explore the architecture
+              <Link className="mt-4 inline-block font-semibold text-emerald-800" href="/security">
+                Explore security and privacy limitations
               </Link>
             </div>
           </div>
