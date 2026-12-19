@@ -33,14 +33,13 @@ export default async function HomePage() {
           <div className="portal-container grid gap-12 py-14 lg:grid-cols-[1.35fr_1fr] lg:py-20">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">
-                Nigerian electoral processes
+                Western Delta University · Academic prototype
               </p>
               <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-                Every election.
-                <br />Every vote counted.
+                How does online voting work?
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
-                Explore a secure-voting research prototype through an always-available fictional election simulation. Separately, examine recorded election results and the documented engineering limitations.
+                Try a fictional presidential election without an account. Review a ballot, test a second vote and see how the prototype handles it.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/simulation" className="portal-button">
@@ -100,7 +99,7 @@ export default async function HomePage() {
             <EventCentre events={events.slice(0, 6)} />
           ) : (
             <EmptyState title="Election information is temporarily unavailable">
-              Please try again shortly. Account access remains available above.
+              The practice simulation remains available without a database connection.
             </EmptyState>
           )}
         </section>

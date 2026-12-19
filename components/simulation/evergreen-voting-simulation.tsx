@@ -1,98 +1,107 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 const KEY = "electoral-project:evergreen-simulation:v1";
 const CANDIDATES = [
-  { id: "a", name: "Candidate A", party: "Fictional Group A" },
-  { id: "b", name: "Candidate B", party: "Fictional Group B" },
-  { id: "c", name: "Candidate C", party: "Fictional Group C" },
+  {
+    id: "a",
+    name: "Candidate A",
+    party: "Learning Alliance",
+    platform: "Expand rural libraries and teacher training.",
+    votes: 142,
+  },
+  {
+    id: "b",
+    name: "Candidate B",
+    party: "Transit Union",
+    platform: "Connect farming communities to regional markets.",
+    votes: 118,
+  },
+  {
+    id: "c",
+    name: "Candidate C",
+    party: "Water Coalition",
+    platform: "Fund community wells and water testing.",
+    votes: 97,
+  },
 ] as const;
 
 type CandidateId = (typeof CANDIDATES)[number]["id"];
-type DemoState = { votedFor: CandidateId | null; counts: Record<CandidateId, number> };
+const sampleTotal = CANDIDATES.reduce(
+  (sum, candidate) => sum + candidate.votes,
+  0,
+);
 
-function freshDemo(): DemoState {
-  return { votedFor: null, counts: { a: 0, b: 0, c: 0 } };
-}
-
-function isCandidateId(value: unknown): value is CandidateId {
-  return CANDIDATES.some((candidate) => candidate.id === value);
-}
-
-function readDemo(): DemoState {
+function readChoice() {
   try {
-    const stored = window.localStorage.getItem(KEY);
-    if (!stored) return freshDemo();
-    const value: unknown = JSON.parse(stored);
-    if (!value || typeof value !== "object") return freshDemo();
-    const record = value as Partial<DemoState>;
-    if (record.votedFor !== null && !isCandidateId(record.votedFor)) return freshDemo();
-    if (!record.counts) return freshDemo();
-    if (!CANDIDATES.every(({ id }) => {
-      const count = record.counts?.[id];
-      return typeof count === "number" && Number.isInteger(count) && count >= 0;
-    })) {
-      return freshDemo();
-    }
-    // This tutorial contains at most one vote per browser session.
-    const counts = record.counts as Record<CandidateId, number>;
-    if (Object.values(counts).reduce((sum, n) => sum + n, 0) !== (record.votedFor ? 1 : 0)) {
-      return freshDemo();
-    }
-    return { votedFor: record.votedFor ?? null, counts };
+    const stored = window.sessionStorage.getItem(KEY);
+    return CANDIDATES.find(({ id }) => id === stored)?.id ?? null;
   } catch {
-    return freshDemo();
+    return null;
   }
 }
 
-const sampleTallies = [
-  { label: "Candidate A", votes: 142 },
-  { label: "Candidate B", votes: 118 },
-  { label: "Candidate C", votes: 97 },
-];
-
+// Render the same placeholder on the server and during hydration.
+const subscribe = () => () => {};
 export function EvergreenVotingSimulation() {
-  const [demo, setDemo] = useState<DemoState | null>(null);
+  const ready = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  return ready ? (
+    <PracticeBallot />
+  ) : (
+    <p className="mt-8" role="status">
+      Loading your practice session…
+    </p>
+  );
+}
+
+function PracticeBallot() {
+  const [vote, setVote] = useState(readChoice);
   const [selected, setSelected] = useState<CandidateId | "">("");
   const [reviewing, setReviewing] = useState(false);
   const [notice, setNotice] = useState("");
+  const [warning, setWarning] = useState("");
+  const title = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => {
-    setDemo(readDemo());
-  }, []);
-
-  function save(next: DemoState) {
-    setDemo(next);
+  function save(choice: CandidateId | null) {
+    setVote(choice);
     try {
-      window.localStorage.setItem(KEY, JSON.stringify(next));
+      if (choice) window.sessionStorage.setItem(KEY, choice);
+      else window.sessionStorage.removeItem(KEY);
+      setWarning("");
     } catch {
-      setNotice("Browser storage is unavailable. This session may not survive a page reload.");
+      setWarning(
+        "Tab storage is unavailable. Reloading may lose your changes or restore an earlier choice.",
+      );
     }
   }
 
   function confirmVote() {
-    if (!demo) return;
-    if (demo.votedFor) {
-      setNotice("A ballot is already recorded in this browser demonstration. You cannot vote again without resetting.");
+    if (vote) {
+      setNotice(
+        "Duplicate blocked by the local practice check. Your tally is unchanged. The original system checks participation on the server.",
+      );
       return;
     }
-    if (!isCandidateId(selected) || !reviewing) return;
-    save({ votedFor: selected, counts: { ...demo.counts, [selected]: 1 } });
+    if (!selected || !reviewing) return;
+    save(selected);
     setReviewing(false);
-    setNotice("Your fictional ballot was recorded in this browser only. No election database was changed.");
+    setNotice(
+      "Your practice vote stays in this tab. No ballot was sent to the server.",
+    );
+    title.current?.focus();
   }
 
   function reset() {
-    try {
-      window.localStorage.removeItem(KEY);
-    } catch {
-      // The in-memory demonstration can still restart.
-    }
-    setDemo(freshDemo());
+    save(null);
     setSelected("");
     setReviewing(false);
-    setNotice("A new practice session has started. Previous simulated votes were discarded.");
+    setNotice("Simulation restarted. You can choose again.");
+    title.current?.focus();
   }
 
   return (
@@ -100,116 +109,216 @@ export function EvergreenVotingSimulation() {
       <section className="portal-panel" aria-labelledby="practice-ballot-title">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="eyebrow">Practice ballot</p>
-          <span className="status-badge bg-emerald-50 text-emerald-800">Always available</span>
+          <span className="status-badge bg-emerald-50 text-emerald-800">
+            {vote
+              ? "3 / 3 · Submitted"
+              : reviewing
+                ? "2 / 3 · Review"
+                : "1 / 3 · Choose"}
+          </span>
         </div>
-        <h2 id="practice-ballot-title" className="mt-3 text-2xl font-semibold">
-          Fictional presidential election
+        <h2
+          ref={title}
+          tabIndex={-1}
+          id="practice-ballot-title"
+          className="mt-3 text-2xl font-semibold"
+        >
+          {vote
+            ? "Practice ballot submitted"
+            : reviewing
+              ? "Review your choice"
+              : "Choose a candidate"}
         </h2>
         <p className="mt-3 text-sm leading-7 text-slate-600">
-          Choose one fictional candidate to explore the ballot workflow.
-          Each browser has its own independent practice session.
+          Your choice is saved in this tab when you confirm. Restart before
+          handing a shared device to someone else.
         </p>
-        {!demo ? (
-          <p className="mt-8 text-sm text-slate-600" role="status">Loading your practice session…</p>
-        ) : demo.votedFor ? (
+        {vote ? (
           <div className="mt-7 rounded border border-emerald-200 bg-emerald-50 p-5">
-            <h3 className="text-lg font-semibold text-emerald-950">Practice ballot submitted</h3>
             <p className="mt-2 text-sm leading-7 text-emerald-900">
-              You selected {CANDIDATES.find((candidate) => candidate.id === demo.votedFor)?.name}.
-              The local demonstration now prevents another submission until you deliberately reset it.
+              You selected{" "}
+              {CANDIDATES.find((candidate) => candidate.id === vote)?.name}. The
+              local demonstration now prevents another submission until you
+              deliberately reset it.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <button type="button" className="portal-button" onClick={() => setNotice("Duplicate blocked in this browser walkthrough. The real voting prototype uses server-side validation and a database uniqueness constraint; this sandbox does not.")}>
+              <button
+                type="button"
+                className="portal-button"
+                onClick={confirmVote}
+              >
                 Attempt a second vote
               </button>
-              <button type="button" className="portal-secondary text-emerald-950" onClick={reset}>
-                Start a new practice session
+              <button
+                type="button"
+                className="portal-secondary text-emerald-950"
+                onClick={reset}
+              >
+                Restart simulation
               </button>
             </div>
           </div>
         ) : (
           <>
-            <fieldset className="mt-7 space-y-3" disabled={reviewing}>
-              <legend className="mb-3 font-semibold">Select one candidate</legend>
+            <fieldset
+              className="mt-7 min-w-0 space-y-3"
+              hidden={reviewing}
+              disabled={reviewing}
+            >
+              <legend className="mb-3 font-semibold">
+                Select one fictional candidate
+              </legend>
               {CANDIDATES.map((candidate) => (
-                <label key={candidate.id} className="flex cursor-pointer items-center gap-4 rounded border border-slate-200 p-4 transition-colors hover:bg-slate-50">
+                <label
+                  key={candidate.id}
+                  className="flex cursor-pointer items-center gap-4 rounded border border-slate-200 p-4 transition-colors hover:bg-slate-50 has-checked:border-emerald-700 has-checked:bg-emerald-50"
+                >
                   <input
                     type="radio"
                     name="demo-candidate"
                     value={candidate.id}
                     checked={selected === candidate.id}
                     onChange={() => setSelected(candidate.id)}
-                    className="h-4 w-4 accent-emerald-700"
+                    className="h-5 w-5 shrink-0 accent-emerald-700"
                   />
                   <span>
-                    <span className="block font-semibold">{candidate.name}</span>
-                    <span className="mt-1 block text-xs text-slate-600">{candidate.party} · Invented for demonstration</span>
+                    <span className="block font-semibold">
+                      {candidate.name}
+                    </span>
+                    <span className="mt-1 block text-xs text-slate-600">
+                      {candidate.party}
+                    </span>
+                    <span className="mt-1 block text-sm text-slate-700">
+                      {candidate.platform}
+                    </span>
                   </span>
                 </label>
               ))}
             </fieldset>
-            {reviewing && isCandidateId(selected) ? (
+            {reviewing && selected ? (
               <div className="mt-6 rounded border border-amber-300 bg-amber-50 p-4">
-                <h3 className="font-semibold text-amber-950">Review your fictional choice</h3>
+                <h3 className="font-semibold text-amber-950">
+                  {
+                    CANDIDATES.find((candidate) => candidate.id === selected)
+                      ?.party
+                  }
+                </h3>
                 <p className="mt-2 text-sm text-amber-950">
-                  You selected {CANDIDATES.find((candidate) => candidate.id === selected)?.name}. Confirm to add one sample vote to this browser session.
+                  You selected{" "}
+                  {
+                    CANDIDATES.find((candidate) => candidate.id === selected)
+                      ?.name
+                  }
+                  . Confirm to add one sample vote to this browser session.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-3">
-                  <button type="button" className="portal-button" onClick={confirmVote}>Confirm practice vote</button>
-                  <button type="button" className="portal-secondary text-amber-950" onClick={() => setReviewing(false)}>Change selection</button>
+                  <button
+                    type="button"
+                    className="portal-button"
+                    onClick={confirmVote}
+                  >
+                    Confirm practice vote
+                  </button>
+                  <button
+                    type="button"
+                    className="portal-secondary text-amber-950"
+                    onClick={() => {
+                      setReviewing(false);
+                      title.current?.focus();
+                    }}
+                  >
+                    Change selection
+                  </button>
                 </div>
               </div>
             ) : (
               <button
                 type="button"
-                className="portal-button mt-6"
-                disabled={!isCandidateId(selected)}
-                onClick={() => { setReviewing(true); setNotice(""); }}
+                className="portal-button mt-6 disabled:opacity-50"
+                disabled={!selected}
+                onClick={() => {
+                  setReviewing(true);
+                  setNotice("");
+                  title.current?.focus();
+                }}
               >
                 Review selected candidate
               </button>
             )}
           </>
         )}
-        {notice && <p className="mt-5 rounded bg-slate-100 p-3 text-sm leading-6" role="status" aria-live="polite">{notice}</p>}
+        {warning && (
+          <p role="alert" className="mt-4 text-sm text-amber-900">
+            {warning}
+          </p>
+        )}
+        {notice && (
+          <p
+            className="mt-5 rounded bg-slate-100 p-3 text-sm leading-6"
+            role="status"
+            aria-live="polite"
+          >
+            {notice}
+          </p>
+        )}
       </section>
       <div className="space-y-6">
         <section className="portal-panel">
-          <p className="eyebrow">Your isolated practice session</p>
+          <p className="eyebrow">This tab only</p>
           <h2 className="mt-3 text-xl font-semibold">Practice tally</h2>
-          <p className="mt-2 text-sm text-slate-600">Only votes cast in this browser demonstration appear below.</p>
+          <p className="mt-2 text-sm text-slate-600">
+            Your confirmed choice adds one vote here.
+          </p>
           <div className="mt-5 space-y-3">
             {CANDIDATES.map((candidate) => (
-              <div key={candidate.id} className="flex items-center justify-between border-b border-slate-100 pb-3 text-sm">
+              <div
+                key={candidate.id}
+                className="flex items-center justify-between border-b border-slate-100 pb-3 text-sm"
+              >
                 <span>{candidate.name}</span>
-                <span className="font-semibold tabular-nums">{demo?.counts[candidate.id] ?? "—"} sample vote(s)</span>
+                <span className="font-semibold tabular-nums">
+                  {vote === candidate.id ? "1 vote" : "0 votes"}
+                </span>
               </div>
             ))}
           </div>
         </section>
         <section className="portal-panel">
-          <p className="eyebrow">Permanent example</p>
-          <h2 className="mt-3 text-xl font-semibold">Illustrative completed results</h2>
+          <p className="eyebrow">Separate example</p>
+          <h2 className="mt-3 text-xl font-semibold">
+            Fictional election results
+          </h2>
           <p className="mt-2 text-sm leading-7 text-slate-600">
-            Fabricated totals from a separate, completed example. These are not real election results, and your practice vote cannot change them.
+            Fabricated totals from a separate, completed example. These are not
+            real election results, and your practice vote cannot change them.
           </p>
           <div className="mt-5 space-y-4">
-            {sampleTallies.map((candidate) => {
-              const percentage = (candidate.votes / 357) * 100;
+            {CANDIDATES.map((candidate) => {
+              const percentage = (candidate.votes / sampleTotal) * 100;
               return (
-                <div key={candidate.label}>
+                <div key={candidate.name}>
                   <div className="flex justify-between gap-3 text-sm">
-                    <span>{candidate.label}</span>
-                    <span className="tabular-nums">{candidate.votes} · {percentage.toFixed(1)}%</span>
+                    <span>{candidate.name}</span>
+                    <span className="tabular-nums">
+                      {candidate.votes} · {percentage.toFixed(1)}%
+                    </span>
                   </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded bg-slate-100" aria-hidden="true">
-                    <div className="h-full rounded bg-emerald-700" style={{ width: `${percentage}%` }} />
+                  <div
+                    className="mt-2 h-2 overflow-hidden rounded bg-slate-100"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full rounded bg-emerald-700"
+                      style={{ width: `${percentage}%` }}
+                    />
                   </div>
                 </div>
               );
             })}
           </div>
-          <p className="mt-4 text-xs text-slate-500">357 fictional votes total · Example data never expires.</p>
+          <p className="mt-4 text-xs text-slate-500">
+            {sampleTotal} fictional votes in total.
+          </p>
         </section>
       </div>
     </div>
