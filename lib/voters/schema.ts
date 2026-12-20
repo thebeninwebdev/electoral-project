@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+const nameText = z.string().trim().min(1, "This field is required.").max(80).regex(/^[\p{L}]+(?:[ '-][\p{L}]+)*$/u, "Use letters, spaces, hyphens or apostrophes only.");
 const trimmedText = z.string().trim().min(1, "This field is required.");
 
 export const voterInputSchema = z.object({
@@ -7,9 +8,9 @@ export const voterInputSchema = z.object({
   voterId: trimmedText
     .min(6, "Voter ID must contain at least 6 characters.")
     .max(30, "Voter ID is too long."),
-  firstName: trimmedText.max(80),
-  middleName: z.string().trim().max(80).optional().default(""),
-  surname: trimmedText.max(80),
+  firstName: nameText,
+  middleName: z.string().trim().max(80).regex(/^[\p{L}]+(?:[ '-][\p{L}]+)*$/u, "Use letters, spaces, hyphens or apostrophes only.").optional().default(""),
+  surname: nameText,
   dateOfBirth: z.iso.date("Enter a valid date of birth."),
   email: z.email("Enter a valid email address.").trim(),
   phoneNumber: z.string().trim().max(30).optional().default(""),

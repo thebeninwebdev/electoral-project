@@ -122,6 +122,7 @@ export async function findRegistrationMatchByFullName(
 }
 
 export async function linkVoterToUser(voterId: string, userId: string) {
+  const now = new Date();
   const result = await (
     await getVoterModel()
   ).updateOne(
@@ -129,14 +130,19 @@ export async function linkVoterToUser(voterId: string, userId: string) {
       voterId: voterId.toUpperCase(),
       status: "active",
       authUserId: { $exists: false },
+      $or: [{ cardStatus: { $exists: false } }, { cardStatus: "available", cardExpiresAt: { $gt: now } }],
     },
     {
       $set: {
         authUserId: userId,
         registrationStatus: "verified",
         activatedAt: new Date(),
+        cardStatus: "claimed",
+        cardClaimedAt: now,
+        cardClaimedBy: userId,
         updatedAt: new Date(),
       },
+      $unset: { purgeAt: "" },
     },
   );
   if (result.modifiedCount !== 1)

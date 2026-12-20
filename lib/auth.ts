@@ -108,6 +108,9 @@ export const auth = betterAuth({
           message: "Activation could not be completed with these details.",
         });
       }
+      if (voter.cardStatus === "expired" || (voter.cardStatus === "available" && voter.cardExpiresAt && voter.cardExpiresAt <= new Date())) {
+        throw new APIError("BAD_REQUEST", { message: "This simulation voter card has expired. Generate a new card to continue." });
+      }
       if (voter.authUserId) {
         throw new APIError("CONFLICT", {
           message: "Activation could not be completed with these details.",

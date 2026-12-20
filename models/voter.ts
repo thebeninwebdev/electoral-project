@@ -12,6 +12,12 @@ export type VoterDocument = VoterInput & {
   activatedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
+  cardStatus?: "available" | "claimed" | "expired";
+  cardCreatedAt?: Date;
+  cardExpiresAt?: Date;
+  cardClaimedAt?: Date;
+  cardClaimedBy?: string;
+  purgeAt?: Date;
 };
 
 let collectionPromise: Promise<Collection<VoterDocument>> | undefined;
@@ -31,6 +37,8 @@ async function initializeVoterCollection() {
       { unique: true, sparse: true, name: "unique_auth_user" },
     ),
     voters.createIndex({ status: 1 }, { name: "voter_status" }),
+    voters.createIndex({ cardStatus: 1, cardExpiresAt: 1 }, { name: "voter_card_expiration" }),
+    voters.createIndex({ purgeAt: 1 }, { expireAfterSeconds: 0, name: "voter_card_purge" }),
   ]);
 
   return voters;

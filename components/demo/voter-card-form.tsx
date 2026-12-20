@@ -1,80 +1,8 @@
 "use client";
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import geography from "@/data/nigeria-states-lgas.json";
-
-type Card = { voterId: string; fullName: string; state: string; council: string; claimToken: string };
-const states = Object.entries(geography).map(([key, councils]) => ({
-  state: key === "Federal Capital Territory" ? "FCT" : key,
-  councils: councils.map((value) => key === "Federal Capital Territory" && value === "Municipal" ? "Abuja Municipal" : value),
-})).sort((a, b) => a.state.localeCompare(b.state));
-const KEY = "electoral-project:generated-voter-card:v1";
-
-export function VoterCardForm() {
-  const [state, setState] = useState("");
-  const [council, setCouncil] = useState("");
-  const [card, setCard] = useState<Card | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const councils = states.find((item) => item.state === state)?.councils ?? [];
-  async function issueCard(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true); setError("");
-    try {
-      const response = await fetch("/api/demo/voter-card", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ state, council }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Card generation failed.");
-      setCard(data.card as Card);
-      try { window.sessionStorage.setItem(KEY, JSON.stringify(data.card)); } catch {
-        // The card remains visible for manual copying when browser storage is disabled.
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Card generation failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (card) return (
-    <section className="portal-panel max-w-2xl" aria-live="polite">
-      <p className="eyebrow">Fictional · Academic demonstration only</p>
-      <h2 className="mt-3 text-2xl font-semibold">Your demo voter card</h2>
-      <p className="mt-3 text-sm text-slate-600">This is not a Nigerian Permanent Voter Card, does not establish legal identity, and cannot be used in any real election.</p>
-      <dl className="mt-6 divide-y border-y text-sm">
-        {([["Name", card.fullName], ["Demo voter ID", card.voterId], ["State", card.state], ["Local council", card.council], ["Card activation code", card.claimToken]] as const).map(([name, value]) => (
-          <div className="grid gap-1 py-3 sm:grid-cols-[170px_1fr]" key={name}>
-            <dt className="text-slate-600">{name}</dt><dd className="break-all font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="mt-4 text-sm text-amber-900">Save your ID and activation code before leaving this page. The code is only shown when the card is created and is required for account activation.</p>
-      <Link href="/register" className="portal-button mt-6 inline-flex">Activate my voter account</Link>
-    </section>
-  );
-  return (
-    <form className="portal-panel max-w-2xl space-y-5" onSubmit={issueCard}>
-      <h2 className="text-xl font-semibold">Create a fictional voter profile</h2>
-      <p className="text-sm text-slate-600">Choose a Nigerian location. The system assigns an invented name, voter ID and separate card-activation secret. Do not enter a real voter identification number.</p>
-      <div>
-        <label htmlFor="state" className="mb-2 block text-sm font-semibold">State / FCT</label>
-        <select id="state" required value={state} onChange={(e) => { setState(e.target.value); setCouncil(""); }} className="w-full rounded border border-slate-300 bg-white p-3">
-          <option value="">Choose a state</option>
-          {states.map((entry) => <option value={entry.state} key={entry.state}>{entry.state}</option>)}
-        </select>
-      </div>
-      <div>
-        <label htmlFor="council" className="mb-2 block text-sm font-semibold">Local government / area council</label>
-        <select id="council" required value={council} disabled={!state} onChange={(e) => setCouncil(e.target.value)} className="w-full rounded border border-slate-300 bg-white p-3">
-          <option value="">Choose a local council</option>
-          {councils.map((name) => <option value={name} key={name}>{name}</option>)}
-        </select>
-      </div>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <button type="submit" className="portal-button" disabled={busy || !state || !council}>{busy ? "Generating..." : "Generate fictional voter card"}</button>
-      <p className="text-xs text-slate-500">The generated profile is saved to the demo electoral register. You must activate it before signing in.</p>
-    </form>
-  );
-}
+type Card = { voterId: string; firstName: string; middleName?: string; surname: string; fullName: string; issuedAt: string; expiresAt: string; claimToken: string };
+const KEY = "electoral-project:generated-voter-card:v2";
+const pattern = /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u;
+function CardPreview({ card, copied, onCopy }: { card: Card; copied: boolean; onCopy: () => void }) { return <div className="voter-card-reveal rounded-2xl border border-emerald-900/20 bg-[#dcefe0] p-4 shadow-2xl sm:p-6"><div className="rounded-xl bg-[#075b3d] px-4 py-3 text-white"><p className="text-xs font-semibold uppercase tracking-[.18em] text-emerald-200">Nigerian Electoral Simulation</p><p className="mt-1 text-xl font-bold">Simulation Voter Card</p></div><div className="mt-4 grid grid-cols-[72px_1fr] gap-4 sm:grid-cols-[96px_1fr]"><div className="flex aspect-[3/4] items-center justify-center rounded-lg bg-[#b7d5bf] text-4xl text-[#075b3d]" aria-hidden="true">◉</div><dl className="grid content-start gap-2 text-sm"><div><dt className="text-xs uppercase text-slate-600">Name</dt><dd className="font-bold">{card.fullName}</dd></div><div><dt className="text-xs uppercase text-slate-600">Simulation voter ID</dt><dd className="flex items-center gap-2 break-all font-mono font-bold"><span>{card.voterId}</span><button type="button" onClick={onCopy} className="rounded p-1 text-emerald-800 hover:bg-white" aria-label="Copy simulation voter ID">{copied ? "✓ Copied!" : "⧉"}</button></dd></div><div><dt className="text-xs uppercase text-slate-600">Issued</dt><dd>{new Date(card.issuedAt).toLocaleString()}</dd></div><div><dt className="text-xs uppercase text-slate-600">Registration expires</dt><dd>{new Date(card.expiresAt).toLocaleString()}</dd></div></dl></div><p className="mt-4 rounded bg-[#075b3d] px-3 py-2 text-center text-xs font-bold tracking-wide text-white">ACADEMIC REPLICA — NOT VALID FOR VOTING</p><p className="mt-3 text-[11px] leading-4 text-slate-600">This document is a replica created for academic and simulation purposes only. It is not an official government-issued identification document.</p></div>; }
+export function VoterCardForm() { const [form, setForm] = useState({ firstName: "", middleName: "", surname: "" }); const [card, setCard] = useState<Card | null>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [copied, setCopied] = useState(false); const [now, setNow] = useState(Date.now()); useEffect(() => { try { const saved = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (saved?.expiresAt && new Date(saved.expiresAt).getTime() > Date.now()) setCard(saved); } catch {} }, []); useEffect(() => { if (!card) return; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, [card]); const expired = card ? new Date(card.expiresAt).getTime() <= now : false; async function issue(e: React.FormEvent) { e.preventDefault(); setError(""); if (!pattern.test(form.firstName.trim()) || (form.middleName && !pattern.test(form.middleName.trim())) || !pattern.test(form.surname.trim())) { setError("Use valid names with letters, spaces, hyphens or apostrophes."); return; } setBusy(true); try { const response = await fetch("/api/demo/voter-card", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) }); const data = await response.json(); if (!response.ok) throw new Error(data.message || "Card generation failed."); setCard(data.card); sessionStorage.setItem(KEY, JSON.stringify(data.card)); } catch (e) { setError(e instanceof Error ? e.message : "The card could not be issued."); } finally { setBusy(false); } } async function copy() { if (!card) return; try { await navigator.clipboard.writeText(card.voterId); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setError("Copy failed. Select the voter ID and copy it manually."); } } const remaining = card ? Math.max(0, new Date(card.expiresAt).getTime() - now) : 0; const h = Math.floor(remaining / 3600000), m = Math.floor(remaining % 3600000 / 60000), s = Math.floor(remaining % 60000 / 1000); return <div className="grid gap-8 lg:grid-cols-[.85fr_1.15fr] lg:items-start"><form className="portal-panel space-y-5" onSubmit={issue} noValidate><p className="eyebrow">Step 1 · Create your simulation record</p><h2 className="text-2xl font-semibold">Personalise your voter card</h2><p className="text-sm leading-6 text-slate-600">Use fictional or research-project information only. This simulation does not verify real-world identity or eligibility.</p>{(["firstName", "middleName", "surname"] as const).map((field) => <label className="grid gap-2 text-sm font-semibold" key={field}>{field === "firstName" ? "First name" : field === "middleName" ? "Middle name (optional)" : "Surname"}<input className="rounded-lg border border-slate-300 p-3 font-normal" value={form[field]} onChange={(e) => setForm({ ...form, [field]: e.target.value })} required={field !== "middleName"} autoComplete="off" /></label>)}{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<button className="portal-button w-full" disabled={busy}>{busy ? "Issuing your card…" : "Generate Voter Card"}</button><p className="text-xs text-slate-500">Your card remains available for registration for 24 hours after issuance.</p></form><section aria-live="polite">{card ? <><CardPreview card={card} copied={copied} onCopy={copy} /><div className="portal-panel mt-4"><p className={expired ? "font-semibold text-red-700" : "font-semibold text-emerald-800"}>{expired ? "This voter card has expired." : `Your voter card expires in ${h}h ${m}m ${s}s.`}</p><p className="mt-2 text-sm text-slate-600">{expired ? "Generate a new card to continue registration." : "Complete your registration within 24 hours to activate your voter card permanently."}</p>{expired ? <button className="portal-secondary mt-4" type="button" onClick={() => { setCard(null); sessionStorage.removeItem(KEY); }}>Generate New Voter Card</button> : <Link className="portal-button mt-4" href={`/register?voterId=${encodeURIComponent(card.voterId)}`}>Continue to Registration</Link>}</div></> : <div className="flex min-h-[360px] items-center justify-center rounded-2xl border-2 border-dashed border-emerald-900/20 bg-emerald-50 p-8 text-center text-sm text-slate-600">Your personalised simulation voter card will appear here after generation.</div>}</section></div>; }
