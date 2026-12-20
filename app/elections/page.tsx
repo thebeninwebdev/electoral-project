@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { PublicHeader, Footer, EmptyState } from "@/components/portal";
 import { EventCentre } from "@/components/elections/event-centre";
 import { getStoredElectionResults } from "@/lib/elections/service";
@@ -19,7 +19,7 @@ export default async function ElectionsPage({ searchParams }: {
   return (<>
     <PublicHeader />
     <main id="main-content" className="portal-container py-12">
-      <p className="eyebrow">Nigerian electoral processes · Academic demonstration</p>
+      <p className="eyebrow">Nigerian electoral processes Â· Academic demonstration</p>
       <h1 className="page-title">Fictional election catalogue</h1>
       <p className="mt-4 max-w-3xl leading-7 text-slate-600">
         Explore the fixed, database-backed September 2026 research scenario.
@@ -48,7 +48,7 @@ export default async function ElectionsPage({ searchParams }: {
       <div className="portal-panel mt-9">
         <h2 className="text-lg font-semibold">Want to practise voting?</h2>
         <p className="mt-2 text-sm text-slate-600">
-          Generate a fictional voter card, activate your account and replay a completed election
+          Generate a fictional voter card and replay a completed election
           in your geographical area. Replays never modify the published sample records.
         </p>
         <Link href="/voter-card" className="portal-button mt-5 inline-flex">Get a demo voter card</Link>

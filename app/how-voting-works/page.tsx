@@ -1,4 +1,4 @@
-import { PublicHeader, Footer } from "@/components/portal";
+﻿import { PublicHeader, Footer } from "@/components/portal";
 export default async function HowPage() {
   return (
     <>
@@ -17,7 +17,7 @@ export default async function HowPage() {
               "An administrator first adds your record to the electoral register. Match your Voter ID and registered full name, then create a password. Activation cannot create a new electoral identity.",
             ],
             [
-              "Sign in and verify eligibility",
+              "Generate a card and verify eligibility",
               "The server checks your active, verified record and geographic scope, including state, constituency, LGA or area council, and ward.",
             ],
             [

@@ -1,15 +1,13 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell, EmptyState } from "@/components/portal";
 import { VoterRaces } from "@/components/elections/voter-races";
-import { getSession } from "@/lib/auth/authorization";
+import { getSimulationSession } from "@/lib/simulation/session";
 import { getVoterElectionDashboard } from "@/lib/elections/service";
 export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  if ("role" in session.user && session.user.role === "admin")
-    redirect("/admin");
+  const session = await getSimulationSession();
+  if (!session) redirect("/voter-card");
   const data = await getVoterElectionDashboard();
   if (!data)
     return (
@@ -38,7 +36,7 @@ export default async function DashboardPage() {
   return (
     <AppShell>
       <p className="eyebrow">Voter overview</p>
-      <h1 className="page-title">Welcome, {data.voter.firstName}.</h1>
+      <h1 className="page-title">Welcome to your simulation.</h1>
       <p className="mt-3 leading-7 text-slate-600">
         Review your electoral details and find the races you can vote in now.
       </p>
@@ -63,7 +61,7 @@ export default async function DashboardPage() {
       </div>
       <div className="portal-panel mb-8 grid gap-4 sm:grid-cols-2">
         <div>
-          <p className="eyebrow">Registration status</p>
+          <p className="eyebrow">Simulation status</p>
           <p className="mt-2">
             {data.voter.registrationStatus === "verified"
               ? "Account activated"

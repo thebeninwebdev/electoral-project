@@ -1,46 +1,155 @@
 export function VoterCardArtwork({ dark = false }: { dark?: boolean }) {
+  const prefix = dark ? "vcd" : "vcl";
   return (
     <svg
       viewBox="0 0 860 542"
-      preserveAspectRatio="none"
+      preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
       focusable="false"
     >
       <defs>
-        <pattern id={dark ? "vc-grid-dark" : "vc-grid"} width="42" height="42" patternUnits="userSpaceOnUse">
-          <path d="M21 0 42 21 21 42 0 21Z" fill="none" stroke="currentColor" strokeWidth="0.75" />
-          <circle cx="21" cy="21" r="2" fill="currentColor" />
+        {/* Subtle geometric diamond lattice inspired by West African woven textiles */}
+        <pattern
+          id={`${prefix}-lattice`}
+          width="48"
+          height="48"
+          patternUnits="userSpaceOnUse"
+        >
+          <path
+            d="M24 0 48 24 24 48 0 24Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="0.45"
+          />
+          <path
+            d="M24 10 38 24 24 38 10 24Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="0.3"
+            opacity="0.55"
+          />
         </pattern>
-        <linearGradient id={dark ? "vc-wave-dark" : "vc-wave"} x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="currentColor" stopOpacity=".04" />
-          <stop offset=".52" stopColor="currentColor" stopOpacity=".28" />
-          <stop offset="1" stopColor="currentColor" stopOpacity=".03" />
+
+        {/* Fine rosette lathe fade */}
+        <radialGradient id={`${prefix}-fade`} cx="82%" cy="54%" r="64%">
+          <stop offset="0%" stopColor="currentColor" stopOpacity={dark ? "0.28" : "0.18"} />
+          <stop offset="55%" stopColor="currentColor" stopOpacity={dark ? "0.12" : "0.08"} />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+        </radialGradient>
+
+        {/* Delicate horizontal guilloche flow */}
+        <linearGradient id={`${prefix}-flow`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="currentColor" stopOpacity="0" />
+          <stop offset="32%" stopColor="currentColor" stopOpacity={dark ? "0.24" : "0.16"} />
+          <stop offset="78%" stopColor="currentColor" stopOpacity={dark ? "0.18" : "0.12"} />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
         </linearGradient>
+
+        {/* Subtle matte polycarbonate grain */}
+        <filter id={`${prefix}-grain`} x="0%" y="0%" width="100%" height="100%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.92"
+            numOctaves="2"
+            stitchTiles="stitch"
+          />
+          <feColorMatrix type="saturate" values="0" />
+        </filter>
       </defs>
-      <rect width="860" height="542" fill={`url(#${dark ? "vc-grid-dark" : "vc-grid"})`} opacity={dark ? ".18" : ".13"} />
-      {[0, 1, 2, 3, 4].map((line) => (
-        <path
-          key={line}
-          d={`M-70 ${390 + line * 18} C 150 ${245 + line * 10}, 365 ${520 - line * 13}, 925 ${170 + line * 22}`}
-          fill="none"
-          stroke={`url(#${dark ? "vc-wave-dark" : "vc-wave"})`}
-          strokeWidth={line === 2 ? 2 : 1}
-        />
-      ))}
-      <path d="M675 -55 940 210 700 450 520 270Z" fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".15" />
-      <path d="M714 -37 916 166 685 397 564 276Z" fill="none" stroke="currentColor" strokeWidth="1" opacity=".11" />
+
+      {/* Faint textile lattice across the card field */}
+      <rect
+        width="860"
+        height="542"
+        fill={`url(#${prefix}-lattice)`}
+        opacity={dark ? "0.11" : "0.075"}
+      />
+
+      {/* Precision concentric geometric guilloche motif (right side) */}
+      <g
+        fill="none"
+        stroke={`url(#${prefix}-fade)`}
+        strokeWidth="0.65"
+        transform="translate(705, 290)"
+      >
+        {[72, 98, 124, 150, 176, 202, 228, 254, 280, 306].map((r, i) => (
+          <circle key={r} r={r} strokeDasharray={i % 2 === 0 ? undefined : "3 4"} />
+        ))}
+        {[0, 30, 60, 90, 120, 150].map((angle) => (
+          <ellipse
+            key={angle}
+            rx="210"
+            ry="82"
+            transform={`rotate(${angle})`}
+            strokeWidth="0.45"
+          />
+        ))}
+      </g>
+
+      {/* Sweeping engraved security lines */}
+      <g fill="none" stroke={`url(#${prefix}-flow)`}>
+        {[0, 1, 2, 3, 4, 5, 6].map((line) => (
+          <path
+            key={line}
+            d={`M-40 ${362 + line * 14} C 185 ${298 + line * 9}, 435 ${418 - line * 11}, 900 ${282 + line * 16}`}
+            strokeWidth={line === 3 ? "0.95" : "0.55"}
+          />
+        ))}
+      </g>
+
+      {/* Corner registration hairlines (editorial / academic print aesthetic) */}
+      <g stroke="currentColor" strokeWidth="0.7" opacity={dark ? "0.24" : "0.16"}>
+        <path d="M28 52V28h24" fill="none" />
+        <path d="M808 28h24v24" fill="none" />
+        <path d="M28 490v24h24" fill="none" />
+        <path d="M808 514h24v-24" fill="none" />
+      </g>
+
+      {/* Ultra-subtle tactile surface noise */}
+      <rect
+        width="860"
+        height="542"
+        filter={`url(#${prefix}-grain)`}
+        opacity={dark ? "0.04" : "0.025"}
+      />
     </svg>
   );
 }
 
-export function SimulationEmblem({ compact = false }: { compact?: boolean }) {
+export function SimulationEmblem({
+  compact = false,
+  tone = "default",
+}: {
+  compact?: boolean;
+  tone?: "default" | "gold" | "foil";
+}) {
+  const toneClass =
+    tone === "gold"
+      ? "voter-emblem--gold"
+      : tone === "foil"
+        ? "voter-emblem--foil"
+        : "";
   return (
-    <span className={compact ? "voter-emblem voter-emblem--compact" : "voter-emblem"} aria-hidden="true">
-      <svg viewBox="0 0 48 48">
-        <path d="M24 3 42 13v22L24 45 6 35V13Z" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        <path d="m24 10 11 6v16l-11 6-11-6V16Z" fill="none" stroke="currentColor" strokeWidth="1.2" />
-        <path d="M16 24h16M24 13v22" stroke="currentColor" strokeWidth="1" opacity=".7" />
-        <circle cx="24" cy="24" r="4.5" fill="currentColor" />
+    <span
+      className={`voter-emblem ${compact ? "voter-emblem--compact" : ""} ${toneClass}`}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 48 48" fill="none">
+        {/* Clean octagonal academic civic mark — non-governmental, original */}
+        <path
+          d="M24 3.5 38.5 9.5 44.5 24 38.5 38.5 24 44.5 9.5 38.5 3.5 24 9.5 9.5Z"
+          stroke="currentColor"
+          strokeWidth="1.25"
+        />
+        <circle cx="24" cy="24" r="13.5" stroke="currentColor" strokeWidth="0.8" opacity="0.6" />
+        <path
+          d="M24 12.5 27.2 20.8 35.5 24 27.2 27.2 24 35.5 20.8 27.2 12.5 24 20.8 20.8Z"
+          stroke="currentColor"
+          strokeWidth="1.1"
+          fill="currentColor"
+          fillOpacity="0.14"
+        />
+        <circle cx="24" cy="24" r="2.6" fill="currentColor" />
       </svg>
     </span>
   );

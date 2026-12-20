@@ -1,13 +1,20 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Camera, ImagePlus, Pencil, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { Camera, Pencil, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { validatePhotoFile } from "./image-processing";
 
 const PhotoCropDialog = dynamic(
   () => import("./photo-crop-dialog").then((module) => module.PhotoCropDialog),
-  { ssr: false, loading: () => <p className="fixed inset-0 z-50 grid place-items-center bg-[#071a15]/75 text-sm font-semibold text-white">Loading photograph editor…</p> },
+  {
+    ssr: false,
+    loading: () => (
+      <p className="fixed inset-0 z-50 grid place-items-center bg-[#092D23]/80 text-sm font-medium text-[#F6F5F0]">
+        Loading portrait editor…
+      </p>
+    ),
+  },
 );
 const CameraDialog = dynamic(
   () => import("./camera-dialog").then((module) => module.CameraDialog),
@@ -33,9 +40,12 @@ export function PhotoSelector({
   const [error, setError] = useState("");
   const [processingFile, setProcessingFile] = useState(false);
 
-  useEffect(() => () => {
-    if (sourceUrl) URL.revokeObjectURL(sourceUrl);
-  }, [sourceUrl]);
+  useEffect(
+    () => () => {
+      if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+    },
+    [sourceUrl],
+  );
 
   async function prepare(file: File | Blob | undefined) {
     if (!file) return;
@@ -49,7 +59,11 @@ export function PhotoSelector({
         return nextUrl;
       });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The photograph could not be opened.");
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "The photograph could not be opened.",
+      );
     } finally {
       setProcessingFile(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -70,60 +84,189 @@ export function PhotoSelector({
   }
 
   function takePhoto() {
-    const canUseCamera = window.isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia);
+    const canUseCamera =
+      window.isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia);
     if (canUseCamera) setCameraOpen(true);
     else captureInputRef.current?.click();
   }
 
   return (
-    <fieldset className="grid gap-3" disabled={disabled}>
-      <legend className="flex w-full items-center justify-between text-sm font-semibold">
-        <span>Passport photograph</span>
-        <span className="text-xs font-normal text-slate-500">Optional</span>
+    <fieldset className="grid gap-2.5" disabled={disabled}>
+      <legend className="flex w-full items-baseline justify-between text-[13px] font-medium text-[#15201C]">
+        <span>Portrait photograph</span>
+        <span className="text-[12px] font-normal text-[#637069]">Optional</span>
       </legend>
-      <p className="text-sm leading-6 text-slate-600">Add a photograph to personalise your demo voter card.</p>
+
       <div
-        className={`grid gap-4 rounded-lg border p-4 transition-colors sm:grid-cols-[96px_1fr] ${dragging ? "border-emerald-700 bg-emerald-50" : "border-slate-200 bg-slate-50/70"}`}
-        onDragEnter={(event) => { event.preventDefault(); setDragging(true); }}
+        className={`flex items-center gap-4 rounded-lg border px-3.5 py-3.5 transition-colors duration-150 ${
+          dragging
+            ? "border-[#14694C] bg-[#14694C]/[0.06]"
+            : "border-[#15201C]/14 bg-white"
+        }`}
+        onDragEnter={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
         onDragOver={(event) => event.preventDefault()}
-        onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false); }}
-        onDrop={(event) => { event.preventDefault(); setDragging(false); void prepare(event.dataTransfer.files[0]); }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+            setDragging(false);
+          }
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          void prepare(event.dataTransfer.files[0]);
+        }}
       >
-        <div className="relative mx-auto aspect-[3/4] w-24 overflow-hidden rounded border border-emerald-900/20 bg-[#e8f3eb]">
+        {/* 3:4 portrait frame synchronized with the voter card */}
+        <div
+          className={`relative aspect-[3/4] w-[72px] shrink-0 overflow-hidden rounded-[5px] transition-colors ${
+            photoUrl
+              ? "border border-[#C4AE7B]/70 bg-[#092D23] shadow-[0_2px_8px_rgba(9,45,35,0.16)]"
+              : "border border-dashed border-[#15201C]/24 bg-[#F6F5F0]"
+          }`}
+        >
           {photoUrl ? (
             // Local object URLs must bypass remote image optimisation.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={photoUrl} alt="Selected passport photograph" className="size-full object-cover" />
+            <img
+              src={photoUrl}
+              alt="Selected portrait photograph"
+              className="size-full object-cover object-top transition-opacity duration-200"
+            />
           ) : (
-            <div className="grid size-full place-items-center text-emerald-800"><ImagePlus className="size-7" aria-hidden="true" /></div>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={disabled || processingFile}
+              className="grid size-full place-items-center text-[#5A6B63] transition-colors hover:text-[#14694C]"
+              aria-label="Choose a portrait photograph"
+            >
+              <svg
+                viewBox="0 0 48 64"
+                className="h-[60%] w-[60%] opacity-65"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                aria-hidden="true"
+              >
+                <circle cx="24" cy="22" r="8.5" />
+                <path
+                  d="M9 50c1.8-9.5 7.6-14.5 15-14.5S37.2 40.5 39 50"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
           )}
         </div>
-        <div className="min-w-0">
-          <p className="text-xs leading-5 text-slate-500">JPG, PNG or WebP · maximum 10 MB · fixed 3:4 crop</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="portal-secondary gap-2 px-3" onClick={() => inputRef.current?.click()} disabled={processingFile}>
-              <Upload className="size-4" aria-hidden="true" /> {photoUrl ? "Replace" : "Upload Photo"}
+
+        {/* Quiet, compact actions */}
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <div className="space-y-0.5">
+            <p className="text-[13px] font-medium text-[#15201C]">
+              {photoUrl ? "Portrait ready" : "Add a portrait photo"}
+            </p>
+            <p className="text-[12px] leading-4 text-[#5D6B64]">
+              Stays on this device — JPG, PNG or WebP (max 10 MB).
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={processingFile}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#15201C]/18 bg-[#F6F5F0] px-2.5 text-[12px] font-medium text-[#15201C] transition-colors hover:border-[#14694C]/60 hover:bg-[#14694C]/[0.06] hover:text-[#0F523B] disabled:opacity-50"
+            >
+              <Upload className="size-3.5" aria-hidden="true" />
+              {photoUrl ? "Replace" : "Upload"}
             </button>
-            <button type="button" className="portal-secondary gap-2 px-3" onClick={takePhoto}>
-              <Camera className="size-4" aria-hidden="true" /> Take Photo
+
+            <button
+              type="button"
+              onClick={takePhoto}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#15201C]/14 bg-white px-2.5 text-[12px] font-medium text-[#3D4C45] transition-colors hover:border-[#15201C]/30 hover:text-[#15201C] disabled:opacity-50"
+            >
+              <Camera className="size-3.5" aria-hidden="true" />
+              Camera
             </button>
+
             {photoUrl ? (
               <>
-                <button type="button" className="portal-secondary gap-2 px-3" onClick={() => void fetch(photoUrl).then((response) => response.blob()).then(prepare)}><Pencil className="size-4" aria-hidden="true" /> Edit</button>
-                <button type="button" className="portal-secondary gap-2 px-3 text-red-700" onClick={onRemove}><Trash2 className="size-4" aria-hidden="true" /> Remove</button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void fetch(photoUrl)
+                      .then((response) => response.blob())
+                      .then(prepare)
+                  }
+                  className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-[#3D4C45] transition-colors hover:bg-[#15201C]/[0.05] hover:text-[#15201C]"
+                  aria-label="Adjust portrait crop"
+                >
+                  <Pencil className="size-3.5" aria-hidden="true" />
+                  Crop
+                </button>
+                <button
+                  type="button"
+                  onClick={onRemove}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-[#6B5752] transition-colors hover:bg-[#9e3f2d]/[0.08] hover:text-[#8e3625]"
+                  aria-label="Remove portrait photograph"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  Remove
+                </button>
               </>
             ) : null}
           </div>
-          <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => void prepare(event.target.files?.[0])} aria-label="Choose passport photograph" />
-          <input ref={captureInputRef} type="file" accept="image/jpeg,image/png,image/webp" capture="user" className="sr-only" onChange={(event) => void prepare(event.target.files?.[0])} aria-label="Take passport photograph using device camera" />
+
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            onChange={(event) => void prepare(event.target.files?.[0])}
+            aria-label="Choose portrait photograph"
+          />
+          <input
+            ref={captureInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            capture="user"
+            className="sr-only"
+            onChange={(event) => void prepare(event.target.files?.[0])}
+            aria-label="Take portrait photograph using device camera"
+          />
         </div>
       </div>
-      <p className="flex gap-2 text-xs leading-5 text-slate-600"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden="true" /> Your photograph stays on this device and is used only to personalise your demo voter card.</p>
-      {processingFile ? <p role="status" className="text-sm text-emerald-800">Opening photograph…</p> : null}
-      {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
 
-      {sourceUrl ? <PhotoCropDialog sourceUrl={sourceUrl} onCancel={cancelCrop} onUse={confirmCrop} /> : null}
-      {cameraOpen ? <CameraDialog onCancel={() => setCameraOpen(false)} onUse={(photo) => { setCameraOpen(false); void prepare(photo); }} /> : null}
+      {processingFile ? (
+        <p role="status" className="text-xs font-medium text-[#14694C]">
+          Opening photograph…
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-xs font-medium text-[#9e3f2d]">
+          {error}
+        </p>
+      ) : null}
+
+      {sourceUrl ? (
+        <PhotoCropDialog
+          sourceUrl={sourceUrl}
+          onCancel={cancelCrop}
+          onUse={confirmCrop}
+        />
+      ) : null}
+      {cameraOpen ? (
+        <CameraDialog
+          onCancel={() => setCameraOpen(false)}
+          onUse={(photo) => {
+            setCameraOpen(false);
+            void prepare(photo);
+          }}
+        />
+      ) : null}
     </fieldset>
   );
 }

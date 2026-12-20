@@ -1,25 +1,46 @@
-import Link from "next/link";
-import { PortalHeader, Footer } from "@/components/portal";
+import { Inter, JetBrains_Mono, Newsreader } from "next/font/google";
+import { Footer, PortalHeader } from "@/components/portal";
 import { VoterCardForm } from "@/components/demo/voter-card-form";
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-voter-serif",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-voter-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-voter-mono",
+  display: "swap",
+});
 
 export const metadata = {
   title: "Create a Demo Voter Card",
-  description: "Create an academic demo voter record to explore the Nigerian electoral system prototype.",
+  description:
+    "Create your digital voter card to participate in the academic electoral simulation prototype.",
 };
+
 export default function DemoCardPage() {
-  return (<>
-    <PortalHeader />
-    <main id="main-content" className="portal-container overflow-hidden py-10 sm:py-14">
-      <div className="mb-9 max-w-3xl">
-        <p className="eyebrow">Academic demonstration · Credential issuance</p>
-        <h1 className="page-title">Your entry to the electoral simulation</h1>
-        <p className="mt-5 leading-7 text-slate-600">
-          Create a personalised fictional credential, then use it to activate your research account. It is an academic replica—not a Nigerian voter identification document.
-        </p>
-      </div>
-      <VoterCardForm />
-      <p className="mt-10 text-sm">Already have a valid demo card? <Link href="/register" className="font-semibold text-emerald-800 underline">Activate your account</Link>.</p>
-    </main>
-    <Footer />
-  </>);
+  return (
+    <div
+      className={`${newsreader.variable} ${inter.variable} ${jetbrainsMono.variable} flex min-h-screen flex-col bg-[#F6F5F0] text-[#15201C]`}
+      style={{ fontFamily: "var(--font-voter-sans), ui-sans-serif, system-ui, sans-serif" }}
+    >
+      <PortalHeader />
+      <main id="main-content" className="flex flex-1 flex-col overflow-x-clip">
+        <VoterCardForm />
+      </main>
+      <Footer />
+    </div>
+  );
 }

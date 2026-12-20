@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -90,7 +90,7 @@ export function VoterVerificationForm() {
         if (cancelled) return;
         setValue("voterId", card.voterId);
         setValue("fullName", card.fullName);
-        setValue("claimToken", card.claimToken);
+        setValue("claimToken", card.claimToken ?? "");
         return;
       }
       const display = await getLatestIssuedVoterCardDisplay().catch(() => null);

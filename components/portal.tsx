@@ -1,10 +1,11 @@
-import { AppNavigation } from "@/components/app-navigation";
+﻿import { AppNavigation } from "@/components/app-navigation";
 import Link from "next/link";
-import { getSession } from "@/lib/auth/authorization";
+import { getSimulationSession } from "@/lib/simulation/session";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { EndSimulationButton } from "@/components/simulation/end-simulation-button";
 
 export async function PublicHeader() {
-  const session = await getSession().catch(() => null);
+  const session = await getSimulationSession().catch(() => null);
   return <PortalHeader signedIn={Boolean(session)} />;
 }
 
@@ -31,9 +32,9 @@ export function PortalHeader({ signedIn = false, practice = false }) {
               </Link>
             ) : (
               <>
-                <Link href="/login">Sign in</Link>
+                <Link href="/elections">Explore elections</Link>
                 <Link className="portal-button" href="/voter-card">
-                  Get demo voter card
+                  Generate voter card
                 </Link>
               </>
             )}
@@ -147,7 +148,7 @@ export function AppShell({
         ["/voter/elections", "My elections"],
         ["/voter/participation", "Participation"],
         ["/voter/profile", "Electoral details"],
-        ["/voter/security", "Security"],
+        ["/voter-card", "My voter card"],
       ];
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[230px_1fr]">
@@ -164,7 +165,7 @@ export function AppShell({
         />
 
         <div className="mt-6">
-          <SignOutButton />
+          {admin ? <SignOutButton /> : <EndSimulationButton />}
         </div>
       </aside>
       <div className="min-w-0">

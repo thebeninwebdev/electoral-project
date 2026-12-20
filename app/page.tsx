@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { PublicHeader, Footer } from "@/components/portal";
 import { getStoredElectionResults } from "@/lib/elections/service";
 
@@ -26,19 +26,19 @@ export default async function HomePage() {
           <div className="portal-container grid gap-12 py-14 lg:grid-cols-[1.3fr_1fr] lg:py-20">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">
-                Western Delta University · Academic research prototype
+                Western Delta University Â· Academic research prototype
               </p>
               <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
                 A fictional Nigerian electoral system you can explore
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
-                Personalise a demonstration voter card, activate your account, and
+                Personalise a demonstration voter card and
                 practise an eligible fictional election.
                 Completed elections can always be replayed without changing their published sample results.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/voter-card" className="portal-button">Create a demo voter card</Link>
-                <Link href="/login" className="portal-secondary">Sign in</Link>
+                <Link href="/voter-card" className="portal-button">Generate voter card</Link>
+                <Link href="/elections" className="portal-secondary">Explore elections</Link>
                 <Link href="#election-results" className="portal-secondary">Explore election results</Link>
               </div>
               <p className="mt-7 text-xs leading-6 text-slate-300">
@@ -83,7 +83,7 @@ export default async function HomePage() {
             <div className="portal-panel">
               <h3 className="text-xl font-semibold">{presidential.title}</h3>
               <p className="mt-2 text-sm text-slate-600">
-                Fictional 15 September 2026 scenario · {total.toLocaleString("en-NG")} illustrative votes
+                Fictional 15 September 2026 scenario Â· {total.toLocaleString("en-NG")} illustrative votes
               </p>
               <div className="mt-8 space-y-6">
                 {candidates.map((candidate) => {
@@ -92,7 +92,7 @@ export default async function HomePage() {
                     <div key={candidate.id}>
                       <div className="flex flex-wrap justify-between gap-3 text-sm">
                         <span className="font-semibold">{candidate.fullName}</span>
-                        <span>{candidate.votes.toLocaleString("en-NG")} sample votes · {percent.toFixed(1)}%</span>
+                        <span>{candidate.votes.toLocaleString("en-NG")} sample votes Â· {percent.toFixed(1)}%</span>
                       </div>
                       <div className="mt-2 h-2 bg-slate-100" aria-hidden="true">
                         <div className="h-full bg-emerald-700" style={{ width: percent + "%" }} />
@@ -116,8 +116,8 @@ export default async function HomePage() {
         <section className="border-y border-slate-200 bg-white">
           <div className="portal-container grid gap-6 py-14 md:grid-cols-3">
             {[
-              ["01", "Generate a fictional voter card", "Enter a fictional name and receive a server-issued demo ID with a private activation credential.", "/voter-card", "Generate card"],
-              ["02", "Activate your voting account", "Use the issued card details, set a password, and sign in with the demo voter ID.", "/register", "Activate account"],
+              ["01", "Generate a fictional voter card", "Use your own local-only details or a fictional identity and receive a 24-hour simulation session.", "/voter-card", "Generate card"],
+              ["02", "Enter the electoral simulation", "Your card starts the session automatically; no account, email, password, or manual sign-in is required.", "/dashboard", "Continue simulation"],
               ["03", "Replay a completed election", "Open eligible elections in your dashboard and practise voting without changing historical results.", "/dashboard", "Go to dashboard"],
             ].map(([number, title, description, href, cta]) => (
               <article key={number} className="portal-panel">
@@ -137,7 +137,7 @@ export default async function HomePage() {
             </div>
             <div>
               <p className="text-sm leading-7 text-slate-600">
-                The system demonstrates location-scoped voter eligibility, account activation,
+                The system demonstrates location-scoped voter eligibility, temporary-session eligibility,
                 ballot review, server-side duplicate participation checks, and election lifecycle controls.
                 It is not a certified electoral platform: fictional identity creation does not establish
                 a person&apos;s legal identity, and the original implementation has documented ballot privacy limitations.

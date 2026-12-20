@@ -18,7 +18,10 @@ export function PhotoDialogShell({
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previous =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     dialogRef.current?.querySelector<HTMLElement>("button, input")?.focus();
@@ -29,7 +32,11 @@ export function PhotoDialogShell({
         return;
       }
       if (event.key !== "Tab" || !dialogRef.current) return;
-      const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex='-1'])")];
+      const focusable = [
+        ...dialogRef.current.querySelectorAll<HTMLElement>(
+          "button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex='-1'])",
+        ),
+      ];
       if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -50,15 +57,39 @@ export function PhotoDialogShell({
   }, [onClose]);
 
   return createPortal(
-    <div className="fixed inset-0 z-[1000] grid place-items-end bg-[#071a15]/75 p-0 sm:place-items-center sm:p-5" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose(); }}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="photo-dialog-title" aria-describedby="photo-dialog-description" className="max-h-[96dvh] w-full overflow-y-auto rounded-t-2xl bg-[#f7f8f5] shadow-2xl sm:max-w-2xl sm:rounded-xl">
-        <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
+    <div
+      className="fixed inset-0 z-[1000] grid place-items-end bg-[#092D23]/78 p-0 backdrop-blur-[2px] sm:place-items-center sm:p-5"
+      onMouseDown={(event) => {
+        if (event.currentTarget === event.target) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="photo-dialog-title"
+        aria-describedby="photo-dialog-description"
+        className="max-h-[96dvh] w-full overflow-y-auto rounded-t-2xl bg-[#F6F5F0] text-[#15201C] shadow-2xl sm:max-w-xl sm:rounded-xl"
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-[#15201C]/10 px-5 py-4 sm:px-6">
           <div>
-            <h3 id="photo-dialog-title" className="text-xl font-semibold">{title}</h3>
-            <p id="photo-dialog-description" className="mt-1 text-sm leading-6 text-slate-600">{description}</p>
+            <h3 id="photo-dialog-title" className="text-lg font-semibold tracking-tight text-[#15201C]">
+              {title}
+            </h3>
+            <p
+              id="photo-dialog-description"
+              className="mt-1 text-sm leading-5 text-[#526059]"
+            >
+              {description}
+            </p>
           </div>
-          <button type="button" className="grid size-11 shrink-0 place-items-center rounded border border-slate-300 bg-white" onClick={onClose} aria-label="Close photograph editor">
-            <X className="size-5" aria-hidden="true" />
+          <button
+            type="button"
+            className="grid size-10 shrink-0 place-items-center rounded-md border border-[#15201C]/16 bg-white text-[#15201C] transition-colors hover:border-[#15201C]/35"
+            onClick={onClose}
+            aria-label="Close photograph editor"
+          >
+            <X className="size-4" aria-hidden="true" />
           </button>
         </header>
         {children}

@@ -1,10 +1,10 @@
-import "server-only";
+﻿import "server-only";
 import { randomUUID } from "crypto";
 import { Types } from "mongoose";
 import { raceStatus, canPublishResults, resultState } from "./lifecycle";
 import { DomainError } from "@/lib/api-error";
 import { audited } from "@/lib/audit";
-import { getSession } from "@/lib/auth/authorization";
+import { getSimulationSession } from "@/lib/simulation/session";
 import { connectMongoose } from "@/lib/db/mongoose";
 import {
   candidateInputSchema,
@@ -25,7 +25,8 @@ import {
 } from "@/models/election-domain";
 import { AnonymousBallot, RaceParticipation } from "@/models/race-vote";
 import { ResearchTally } from "@/models/research-tally";
-import { getVoterModel, type VoterDocument } from "@/models/voter";
+import type { VoterDocument } from "@/models/voter";
+import type { SimulationSessionDocument } from "@/models/simulation-session";
 import type {
   ElectionEventData,
   ElectionRaceData,
@@ -80,13 +81,10 @@ const id = (value: unknown) => String(value);
 const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 export async function getAuthenticatedVoter() {
-  const session = await getSession();
-  if (!session) return null;
-  const voter = await (
-    await getVoterModel()
-  ).findOne({ authUserId: session.user.id });
-  if (!voter) return null;
-  return { session, voter, verified: voter.registrationStatus === "verified" };
+  const session = await getSimulationSession();
+  if (!session || !session._id) return null;
+  const voter = { _id: session._id, firstName: "Simulation visitor", surname: "", state: session.state, lga: session.lga, pollingUnit: "Academic simulation", registrationStatus: "verified" as const, status: "active" as const, isEligible: true, isDemo: true } as unknown as VoterDocument & { _id: NonNullable<SimulationSessionDocument["_id"]> };
+  return { session, voter, verified: true };
 }
 
 export async function listElectionEvents(status?: string) {
@@ -338,12 +336,10 @@ export async function submitRaceVote(raceId: string, candidateId: string) {
           .session(session ?? null)
           .lean()
       : null;
-    const voter = await connection.connection
-      .db!.collection<VoterDocument>("voters")
-      .findOne(
-        { _id: context.voter._id, authUserId: context.session.user.id },
-        { session },
-      );
+    const activeSession = await connection.connection
+      .db!.collection<SimulationSessionDocument>("simulation_sessions")
+      .findOne({ _id: context.voter._id, expiresAt: { $gt: new Date() }, revokedAt: { $exists: false } }, { session });
+    const voter = activeSession ? context.voter : null;
     const candidate = await Candidate()
       .findOne({ _id: candidateId, electionRaceId: raceId, isActive: true })
       .session(session ?? null)
@@ -366,13 +362,6 @@ export async function submitRaceVote(raceId: string, candidateId: string) {
         { $inc: { voteRevision: 1 } },
         { session },
       );
-      await connection.connection
-        .db!.collection("voters")
-        .updateOne(
-          { _id: voter._id },
-          { $inc: { voteRevision: 1 } },
-          { session },
-        );
     }
     if (raceStatus(race, event) !== "ongoing")
       throw new DomainError("Voting has closed.");
@@ -383,6 +372,7 @@ export async function submitRaceVote(raceId: string, candidateId: string) {
           raceId,
           ballotReceipt: receipt,
           votedAt: new Date(),
+          expiresAt: context.session.expiresAt,
         },
       ],
       { session },
@@ -391,7 +381,7 @@ export async function submitRaceVote(raceId: string, candidateId: string) {
     // Never delete it blindly: a network timeout may follow a committed ballot.
     try {
       await AnonymousBallot().create(
-        [{ raceId, candidateId, receipt, submittedAt: new Date() }],
+        [{ raceId, candidateId, receipt, submittedAt: new Date(), expiresAt: context.session.expiresAt }],
         { session },
       );
     } catch (error) {
