@@ -1,4 +1,4 @@
-# National Electoral Portal
+﻿# National Electoral Portal
 
 Academic prototype for the design and implementation of a secure online voting system for Nigerian electoral processes. **Not affiliated with INEC.**
 
@@ -32,7 +32,7 @@ References: [Next.js custom servers](https://nextjs.org/docs/app/guides/custom-s
 ## Demonstrate the system
 
 1. In Electoral Register, create an active voter with the relevant state, LGA/area council, ward, and constituency fields.
-2. At `/register`, activate the existing record using its Voter ID and full registered name. This creates authentication credentials, not a new electoral identity. Sign in using the register email.
+2. At `/voter-card`, generate a fictional or locally personalised card. Issuance automatically creates a 24-hour temporary simulation session; no public account or sign-in is required.
 3. Create a draft election event, its races, political parties, and candidates. Date inputs use WAT. Race windows must fit within the event window. Configure candidates before opening voting.
 4. Schedule the event. Its dates determine when voting opens; an explicit ongoing status cannot bypass the start time.
 5. The voter dashboard lists eligible races. Select a candidate, review, explicitly confirm, then check participation.
@@ -114,3 +114,9 @@ Set `RESEND_API_KEY`, `EMAIL_FROM_NAME`, and `EMAIL_FROM_ADDRESS` in `.env.local
 Keep `BETTER_AUTH_URL=http://localhost:3000` for local development (adjust the port if needed). Reset links open that app origin, so open them on the computer running the app. For remote demonstrations, use an accessible app URL and update `BETTER_AUTH_URL`. Restart the server after environment changes.
 
 Use **Forgot password?** on the login form with an activated account email. Links expire after 30 minutes and are single-use; resetting revokes existing sessions. Unknown emails receive the same confirmation. If delivery fails, verify the key and sender in Resend. Test expired/reused links and mismatched passwords as well as successful reset and sign-in.
+
+## Accountless simulation
+
+Public visitors now generate a temporary voter card that automatically creates a 24-hour server-verified simulation session. Names and portraits remain in browser storage; no email, password, or permanent voter account is required. Administrator authentication remains unchanged.
+
+See [docs/accountless-electoral-simulation.md](docs/accountless-electoral-simulation.md) for the security model, data lifecycle, migration guidance, limitations, and Mermaid diagrams.
