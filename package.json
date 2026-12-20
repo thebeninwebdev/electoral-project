@@ -14,6 +14,7 @@
     "verify:security": "tsx scripts/verify-security.ts",
     "verify:api": "tsx scripts/verify-api.ts",
     "verify:realtime": "node --test scripts/verify-realtime.mjs",
+    "verify:voter-card-local": "tsx --test scripts/verify-voter-card-local.ts",
     "research:seed:plan": "tsx scripts/seed-national-research.ts",
     "research:seed:apply": "tsx scripts/seed-national-research.ts --apply"
   },
@@ -26,9 +27,11 @@
     "lucide-react": "^1.25.0",
     "mongodb": "^7.5.0",
     "mongoose": "^9.9.3",
+    "motion": "^15.0.3",
     "next": "16.3.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "react-easy-crop": "^6.2.5",
     "react-hook-form": "^7.82.0",
     "tailwind-merge": "^3.6.0",
     "tsx": "^4.23.1",
@@ -42,6 +45,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.4",
+    "fake-indexeddb": "^6.2.9",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

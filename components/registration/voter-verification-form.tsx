@@ -10,6 +10,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
+import {
+  clearDemoVoterCard,
+  demoVoterCardIsExpired,
+  readDemoVoterCard,
+} from "@/lib/demo/voter-card-session";
+import {
+  clearIssuedVoterCardLocalData,
+  getLatestIssuedVoterCardDisplay,
+  purgeExpiredLocalVoterCardData,
+} from "@/lib/demo/voter-card-local-db";
 
 type VerificationFormValues = {
   voterId: string;
@@ -64,17 +74,49 @@ export function VoterVerificationForm() {
 
   const password = useWatch({ control, name: "password" });
   useEffect(() => {
-    try {
-      const card = JSON.parse(window.sessionStorage.getItem("electoral-project:generated-voter-card:v1") || "null");
-      if (card?.voterId && card?.fullName && card?.claimToken) {
+    let cancelled = false;
+    const restore = async () => {
+      await purgeExpiredLocalVoterCardData().catch(() => undefined);
+      const card = readDemoVoterCard();
+      if (card) {
+        if (demoVoterCardIsExpired(card)) {
+          clearDemoVoterCard(card.voterId);
+          await clearIssuedVoterCardLocalData(card.voterId).catch(() => undefined);
+          if (!cancelled) setError("root.server", {
+            message: "Your saved demonstration card has expired. Generate a new card to activate an account.",
+          });
+          return;
+        }
+        if (cancelled) return;
         setValue("voterId", card.voterId);
         setValue("fullName", card.fullName);
         setValue("claimToken", card.claimToken);
+        return;
       }
-    } catch { /* User may enter a saved card manually. */ }
-  }, [setValue]);
+      const display = await getLatestIssuedVoterCardDisplay().catch(() => null);
+      if (!display || cancelled) return;
+      setValue("voterId", display.voterId);
+      setValue("fullName", display.fullName);
+      setError("root.server", {
+        message: "Your card details were restored from this browser, but the private activation credential was not stored. Enter it from the private file saved at issuance.",
+      });
+    };
+    void restore();
+    return () => { cancelled = true; };
+  }, [setError, setValue]);
 
   const onSubmit = async (values: VerificationFormValues) => {
+    const storedCard = readDemoVoterCard();
+    if (
+      storedCard &&
+      values.claimToken === storedCard.claimToken &&
+      values.voterId.trim().toUpperCase() !== storedCard.voterId
+    ) {
+      setError("root.server", {
+        message: "The private activation credential belongs to a different voter ID. Restore the issued card details or generate a new card.",
+      });
+      return;
+    }
     try {
       const response = await fetch("/api/register", {
         method: "POST",
@@ -91,7 +133,8 @@ export function VoterVerificationForm() {
         return;
       }
 
-      try { window.sessionStorage.removeItem("electoral-project:generated-voter-card:v1"); } catch {}
+      clearDemoVoterCard(values.voterId.trim().toUpperCase());
+      await clearIssuedVoterCardLocalData(values.voterId.trim().toUpperCase()).catch(() => undefined);
       router.push("/dashboard");
       router.refresh();
     } catch {
@@ -141,9 +184,9 @@ export function VoterVerificationForm() {
         id="claimToken"
         label="Demo Card Activation Code"
         error={errors.claimToken?.message}
-        helperText="Required only for a fictional voter card generated on this website. Keep this code private."
+        helperText="Required only for a fictional voter card generated here. It is restored privately from this browser tab; keep it secret."
       >
-        <Input id="claimToken" type="text" autoComplete="off" placeholder="Enter the code shown on your demo card" {...register("claimToken")} />
+        <Input id="claimToken" type="password" autoComplete="off" placeholder="Private activation credential" {...register("claimToken")} />
       </FormField>
       <FormField
         id="password"

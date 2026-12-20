@@ -6,8 +6,6 @@ import geography from "@/data/nigeria-states-lgas.json";
 
 type Geography = Record<string, string[]>;
 const places: Geography = geography;
-const given = ["Amara", "Amina", "Bisi", "Chika", "Dayo", "Efe", "Femi", "Hadiza", "Ibrahim", "Ijeoma", "Kehinde", "Musa", "Ngozi", "Oluchi", "Sadiq", "Tari", "Uche", "Zainab"];
-const family = ["Adeyemi", "Afolayan", "Balogun", "Bello", "Eze", "Garba", "Igbinovia", "Lawal", "Mohammed", "Nwosu", "Obi", "Okafor", "Okoro", "Osagie", "Sani", "Umar"];
 const claimHash = (secret: string) => createHash("sha256").update(secret, "utf8").digest();
 export function verifyDemoVoterClaim(voter: Pick<VoterDocument, "isDemo" | "claimTokenHash">, supplied: unknown) {
   if (!voter.isDemo) return true;

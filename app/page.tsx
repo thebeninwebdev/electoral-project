@@ -32,8 +32,8 @@ export default async function HomePage() {
                 A fictional Nigerian electoral system you can explore
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
-                Create a demonstration voter card, activate your account, and
-                practise an election relevant to your registered location.
+                Personalise a demonstration voter card, activate your account, and
+                practise an eligible fictional election.
                 Completed elections can always be replayed without changing their published sample results.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
@@ -116,7 +116,7 @@ export default async function HomePage() {
         <section className="border-y border-slate-200 bg-white">
           <div className="portal-container grid gap-6 py-14 md:grid-cols-3">
             {[
-              ["01", "Generate a fictional voter card", "Select your Nigerian state and local council. Receive an invented demo ID and private activation code.", "/voter-card", "Generate card"],
+              ["01", "Generate a fictional voter card", "Enter a fictional name and receive a server-issued demo ID with a private activation credential.", "/voter-card", "Generate card"],
               ["02", "Activate your voting account", "Use the issued card details, set a password, and sign in with the demo voter ID.", "/register", "Activate account"],
               ["03", "Replay a completed election", "Open eligible elections in your dashboard and practise voting without changing historical results.", "/dashboard", "Go to dashboard"],
             ].map(([number, title, description, href, cta]) => (

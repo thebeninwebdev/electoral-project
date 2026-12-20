@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LocalVoterCardMaintenance } from "@/components/demo/local-voter-card-maintenance";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
+        <LocalVoterCardMaintenance />
         {children}
       </body>
     </html>

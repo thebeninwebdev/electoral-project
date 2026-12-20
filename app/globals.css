@@ -71,6 +71,9 @@ summary {
 button:disabled {
   cursor: not-allowed;
 }
+.portal-button:disabled {
+  opacity: 0.58;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

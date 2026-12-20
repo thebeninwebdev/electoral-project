@@ -1,8 +1,372 @@
 "use client";
-import { useEffect, useState } from "react";
-import Link from "next/link";
-type Card = { voterId: string; firstName: string; middleName?: string; surname: string; fullName: string; issuedAt: string; expiresAt: string; claimToken: string };
-const KEY = "electoral-project:generated-voter-card:v2";
-const pattern = /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u;
-function CardPreview({ card, copied, onCopy }: { card: Card; copied: boolean; onCopy: () => void }) { return <div className="voter-card-reveal rounded-2xl border border-emerald-900/20 bg-[#dcefe0] p-4 shadow-2xl sm:p-6"><div className="rounded-xl bg-[#075b3d] px-4 py-3 text-white"><p className="text-xs font-semibold uppercase tracking-[.18em] text-emerald-200">Nigerian Electoral Simulation</p><p className="mt-1 text-xl font-bold">Simulation Voter Card</p></div><div className="mt-4 grid grid-cols-[72px_1fr] gap-4 sm:grid-cols-[96px_1fr]"><div className="flex aspect-[3/4] items-center justify-center rounded-lg bg-[#b7d5bf] text-4xl text-[#075b3d]" aria-hidden="true">◉</div><dl className="grid content-start gap-2 text-sm"><div><dt className="text-xs uppercase text-slate-600">Name</dt><dd className="font-bold">{card.fullName}</dd></div><div><dt className="text-xs uppercase text-slate-600">Simulation voter ID</dt><dd className="flex items-center gap-2 break-all font-mono font-bold"><span>{card.voterId}</span><button type="button" onClick={onCopy} className="rounded p-1 text-emerald-800 hover:bg-white" aria-label="Copy simulation voter ID">{copied ? "✓ Copied!" : "⧉"}</button></dd></div><div><dt className="text-xs uppercase text-slate-600">Issued</dt><dd>{new Date(card.issuedAt).toLocaleString()}</dd></div><div><dt className="text-xs uppercase text-slate-600">Registration expires</dt><dd>{new Date(card.expiresAt).toLocaleString()}</dd></div></dl></div><p className="mt-4 rounded bg-[#075b3d] px-3 py-2 text-center text-xs font-bold tracking-wide text-white">ACADEMIC REPLICA — NOT VALID FOR VOTING</p><p className="mt-3 text-[11px] leading-4 text-slate-600">This document is a replica created for academic and simulation purposes only. It is not an official government-issued identification document.</p></div>; }
-export function VoterCardForm() { const [form, setForm] = useState({ firstName: "", middleName: "", surname: "" }); const [card, setCard] = useState<Card | null>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [copied, setCopied] = useState(false); const [now, setNow] = useState(Date.now()); useEffect(() => { try { const saved = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (saved?.expiresAt && new Date(saved.expiresAt).getTime() > Date.now()) setCard(saved); } catch {} }, []); useEffect(() => { if (!card) return; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, [card]); const expired = card ? new Date(card.expiresAt).getTime() <= now : false; async function issue(e: React.FormEvent) { e.preventDefault(); setError(""); if (!pattern.test(form.firstName.trim()) || (form.middleName && !pattern.test(form.middleName.trim())) || !pattern.test(form.surname.trim())) { setError("Use valid names with letters, spaces, hyphens or apostrophes."); return; } setBusy(true); try { const response = await fetch("/api/demo/voter-card", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) }); const data = await response.json(); if (!response.ok) throw new Error(data.message || "Card generation failed."); setCard(data.card); sessionStorage.setItem(KEY, JSON.stringify(data.card)); } catch (e) { setError(e instanceof Error ? e.message : "The card could not be issued."); } finally { setBusy(false); } } async function copy() { if (!card) return; try { await navigator.clipboard.writeText(card.voterId); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setError("Copy failed. Select the voter ID and copy it manually."); } } const remaining = card ? Math.max(0, new Date(card.expiresAt).getTime() - now) : 0; const h = Math.floor(remaining / 3600000), m = Math.floor(remaining % 3600000 / 60000), s = Math.floor(remaining % 60000 / 1000); return <div className="grid gap-8 lg:grid-cols-[.85fr_1.15fr] lg:items-start"><form className="portal-panel space-y-5" onSubmit={issue} noValidate><p className="eyebrow">Step 1 · Create your simulation record</p><h2 className="text-2xl font-semibold">Personalise your voter card</h2><p className="text-sm leading-6 text-slate-600">Use fictional or research-project information only. This simulation does not verify real-world identity or eligibility.</p>{(["firstName", "middleName", "surname"] as const).map((field) => <label className="grid gap-2 text-sm font-semibold" key={field}>{field === "firstName" ? "First name" : field === "middleName" ? "Middle name (optional)" : "Surname"}<input className="rounded-lg border border-slate-300 p-3 font-normal" value={form[field]} onChange={(e) => setForm({ ...form, [field]: e.target.value })} required={field !== "middleName"} autoComplete="off" /></label>)}{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<button className="portal-button w-full" disabled={busy}>{busy ? "Issuing your card…" : "Generate Voter Card"}</button><p className="text-xs text-slate-500">Your card remains available for registration for 24 hours after issuance.</p></form><section aria-live="polite">{card ? <><CardPreview card={card} copied={copied} onCopy={copy} /><div className="portal-panel mt-4"><p className={expired ? "font-semibold text-red-700" : "font-semibold text-emerald-800"}>{expired ? "This voter card has expired." : `Your voter card expires in ${h}h ${m}m ${s}s.`}</p><p className="mt-2 text-sm text-slate-600">{expired ? "Generate a new card to continue registration." : "Complete your registration within 24 hours to activate your voter card permanently."}</p>{expired ? <button className="portal-secondary mt-4" type="button" onClick={() => { setCard(null); sessionStorage.removeItem(KEY); }}>Generate New Voter Card</button> : <Link className="portal-button mt-4" href={`/register?voterId=${encodeURIComponent(card.voterId)}`}>Continue to Registration</Link>}</div></> : <div className="flex min-h-[360px] items-center justify-center rounded-2xl border-2 border-dashed border-emerald-900/20 bg-emerald-50 p-8 text-center text-sm text-slate-600">Your personalised simulation voter card will appear here after generation.</div>}</section></div>; }
+
+import { LoaderCircle, ShieldCheck, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PhotoSelector } from "@/components/demo/voter-card-photo/photo-selector";
+import { VoterCardActions } from "@/components/demo/voter-card/voter-card-actions";
+import { VoterCardPreview } from "@/components/demo/voter-card/voter-card-preview";
+import { VoterCardReveal } from "@/components/demo/voter-card/voter-card-reveal";
+import styles from "@/components/demo/voter-card/voter-card.module.css";
+import { decodeObjectUrl } from "@/components/demo/voter-card-photo/image-processing";
+import {
+  clearIssuedVoterCardLocalData,
+  getIssuedVoterCardPhoto,
+  getLatestIssuedVoterCardDisplay,
+  getVoterCardDraft,
+  purgeExpiredLocalVoterCardData,
+  removeVoterCardDraft,
+  saveIssuedVoterCardLocally,
+  saveVoterCardDraft,
+  type StoredVoterCardDisplay,
+} from "@/lib/demo/voter-card-local-db";
+import { clearDemoVoterCard, demoVoterCardIsExpired, readDemoVoterCard, storeDemoVoterCard } from "@/lib/demo/voter-card-session";
+import {
+  isDemoVoterCard,
+  restoredDemoVoterCard,
+  toDemoVoterCardDisplay,
+  type DemoVoterCard,
+  type VoterCardFormValues,
+  type VoterCardInteractionState,
+} from "@/lib/demo/voter-card-types";
+
+const namePattern = /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u;
+const initialForm: VoterCardFormValues = { firstName: "", middleName: "", surname: "" };
+type LocalPhoto = { blob: Blob; url: string };
+
+function validate(values: VoterCardFormValues) {
+  const errors: Partial<Record<keyof VoterCardFormValues, string>> = {};
+  if (!namePattern.test(values.firstName.trim())) errors.firstName = "Enter a valid first name.";
+  if (values.middleName.trim() && !namePattern.test(values.middleName.trim())) errors.middleName = "Enter a valid middle name or leave this blank.";
+  if (!namePattern.test(values.surname.trim())) errors.surname = "Enter a valid surname.";
+  return errors;
+}
+
+const fields: Array<{ name: keyof VoterCardFormValues; label: string; autoComplete: string }> = [
+  { name: "firstName", label: "First name", autoComplete: "given-name" },
+  { name: "middleName", label: "Middle name (optional)", autoComplete: "additional-name" },
+  { name: "surname", label: "Surname", autoComplete: "family-name" },
+];
+
+export function VoterCardForm() {
+  const [form, setForm] = useState(initialForm);
+  const [photo, setPhoto] = useState<LocalPhoto | null>(null);
+  const [card, setCard] = useState<DemoVoterCard | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<StoredVoterCardDisplay | null>(null);
+  const [state, setState] = useState<VoterCardInteractionState>("idle");
+  const [errors, setErrors] = useState<Partial<Record<keyof VoterCardFormValues, string>>>({});
+  const [requestError, setRequestError] = useState("");
+  const [storageWarning, setStorageWarning] = useState("");
+  const [restorationComplete, setRestorationComplete] = useState(false);
+  const [replayId, setReplayId] = useState(0);
+  const presentationRef = useRef<HTMLElement>(null);
+  const settleTimer = useRef<number | undefined>(undefined);
+  const draftTimer = useRef<number | undefined>(undefined);
+  const photoRef = useRef<LocalPhoto | null>(null);
+
+  const previewName = useMemo(
+    () => [form.firstName, form.middleName, form.surname].map((value) => value.trim()).filter(Boolean).join(" "),
+    [form],
+  );
+
+  const replacePhoto = useCallback((blob?: Blob) => {
+    if (photoRef.current) URL.revokeObjectURL(photoRef.current.url);
+    const next = blob ? { blob, url: URL.createObjectURL(blob) } : null;
+    photoRef.current = next;
+    setPhoto(next);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const restore = async () => {
+      try {
+        await purgeExpiredLocalVoterCardData();
+        const sessionCard = readDemoVoterCard();
+        if (sessionCard) {
+          if (cancelled) return;
+          setCard(sessionCard);
+          setForm({ firstName: sessionCard.firstName, middleName: sessionCard.middleName ?? "", surname: sessionCard.surname });
+          if (demoVoterCardIsExpired(sessionCard)) {
+            clearDemoVoterCard(sessionCard.voterId);
+            await clearIssuedVoterCardLocalData(sessionCard.voterId);
+            setState("expired");
+          } else {
+            const storedPhoto = await getIssuedVoterCardPhoto(sessionCard.voterId);
+            if (!cancelled && storedPhoto) replacePhoto(storedPhoto);
+            setState("issued");
+          }
+          return;
+        }
+
+        const savedDisplay = await getLatestIssuedVoterCardDisplay();
+        if (savedDisplay) {
+          if (!cancelled) setPendingRestore(savedDisplay);
+          return;
+        }
+
+        const draft = await getVoterCardDraft();
+        if (draft && !cancelled) {
+          setForm({ firstName: draft.firstName, middleName: draft.middleName, surname: draft.surname });
+          if (draft.photo) replacePhoto(draft.photo);
+        }
+      } catch {
+        if (!cancelled) setStorageWarning("Local draft and photograph restoration are unavailable in this browser. You can still generate a card without a photograph.");
+      } finally {
+        if (!cancelled) setRestorationComplete(true);
+      }
+    };
+    void restore();
+    return () => { cancelled = true; };
+  }, [replacePhoto]);
+
+  useEffect(() => () => {
+    window.clearTimeout(settleTimer.current);
+    window.clearTimeout(draftTimer.current);
+    if (photoRef.current) URL.revokeObjectURL(photoRef.current.url);
+  }, []);
+
+  const expireCard = useCallback(() => {
+    setState("expired");
+    setStorageWarning("");
+    if (card) {
+      clearDemoVoterCard(card.voterId);
+      void clearIssuedVoterCardLocalData(card.voterId).catch(() => undefined);
+    }
+    replacePhoto();
+  }, [card, replacePhoto]);
+
+  function scheduleDraftSave(values: VoterCardFormValues, currentPhoto = photoRef.current?.blob) {
+    if (!restorationComplete || card || pendingRestore) return;
+    window.clearTimeout(draftTimer.current);
+    draftTimer.current = window.setTimeout(() => {
+      const hasValues = Object.values(values).some((value) => value.trim());
+      if (!hasValues && !currentPhoto) {
+        void removeVoterCardDraft().catch(() => undefined);
+        return;
+      }
+      void saveVoterCardDraft(values, currentPhoto).catch(() => {
+        setStorageWarning("Your details could not be saved for restoration, but you can continue in this tab.");
+      });
+    }, 500);
+  }
+
+  function beginReveal(issuedCard: DemoVoterCard) {
+    setCard(issuedCard);
+    setReplayId((value) => value + 1);
+    setState("revealing");
+    window.clearTimeout(settleTimer.current);
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    settleTimer.current = window.setTimeout(() => setState("issued"), reducedMotion ? 180 : 2800);
+    window.setTimeout(
+      () => presentationRef.current?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" }),
+      80,
+    );
+  }
+
+  async function issue(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (state === "submitting" || state === "revealing") return;
+    const nextErrors = validate(form);
+    setErrors(nextErrors);
+    setRequestError("");
+    setStorageWarning("");
+    if (Object.keys(nextErrors).length) {
+      setState("error");
+      return;
+    }
+
+    setState("submitting");
+    try {
+      const response = await fetch("/api/demo/voter-card", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const result: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = result && typeof result === "object" && "message" in result && typeof result.message === "string"
+          ? result.message
+          : "The card could not be issued. Please try again.";
+        throw new Error(message);
+      }
+      const issuedCard = result && typeof result === "object" && "card" in result ? result.card : null;
+      if (!isDemoVoterCard(issuedCard)) throw new Error("The server returned an incomplete card. Please try again.");
+
+      const sessionStored = storeDemoVoterCard(issuedCard);
+      try {
+        await saveIssuedVoterCardLocally(toDemoVoterCardDisplay(issuedCard), photoRef.current?.blob);
+      } catch {
+        setStorageWarning("Your card was issued, but this browser could not save it for restoration. Keep this tab open and download the private activation details.");
+      }
+      if (!sessionStored) {
+        setStorageWarning("Your card was issued, but the registration handoff could not be saved. Keep this tab open and download the private activation details.");
+      }
+      if (photoRef.current) {
+        try {
+          await decodeObjectUrl(photoRef.current.url);
+        } catch {
+          setStorageWarning("Your card was issued, but its local portrait could not be decoded. The server record and private activation details are unaffected.");
+        }
+      }
+      beginReveal(issuedCard);
+    } catch (error) {
+      setRequestError(error instanceof Error ? error.message : "The card could not be issued.");
+      setState("error");
+    }
+  }
+
+  function replay() {
+    if (!card || state === "revealing") return;
+    setReplayId((value) => value + 1);
+    setState("revealing");
+    window.clearTimeout(settleTimer.current);
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    settleTimer.current = window.setTimeout(() => setState("issued"), reducedMotion ? 180 : 2800);
+  }
+
+  async function restoreIssuedCard() {
+    if (!pendingRestore) return;
+    try {
+      const storedPhoto = await getIssuedVoterCardPhoto(pendingRestore.voterId);
+      if (storedPhoto) replacePhoto(storedPhoto);
+      const restored = restoredDemoVoterCard(pendingRestore);
+      setCard(restored);
+      setForm({ firstName: restored.firstName, middleName: restored.middleName ?? "", surname: restored.surname });
+      setPendingRestore(null);
+      setState("issued");
+    } catch {
+      setStorageWarning("The saved card could not be restored from this device.");
+    }
+  }
+
+  async function removePendingRestore() {
+    if (!pendingRestore) return;
+    await clearIssuedVoterCardLocalData(pendingRestore.voterId).catch(() => undefined);
+    setPendingRestore(null);
+  }
+
+  async function clearDraft() {
+    window.clearTimeout(draftTimer.current);
+    await removeVoterCardDraft().catch(() => undefined);
+    replacePhoto();
+    setForm(initialForm);
+    setErrors({});
+    setStorageWarning("");
+  }
+
+  async function clearIssuedDetails() {
+    if (!card) return;
+    clearDemoVoterCard(card.voterId);
+    await clearIssuedVoterCardLocalData(card.voterId).catch(() => undefined);
+    replacePhoto();
+    setCard(null);
+    setForm(initialForm);
+    setState("idle");
+  }
+
+  async function generateAnother() {
+    if (card) {
+      clearDemoVoterCard(card.voterId);
+      await clearIssuedVoterCardLocalData(card.voterId).catch(() => undefined);
+    }
+    replacePhoto();
+    setCard(null);
+    setForm(initialForm);
+    setErrors({});
+    setRequestError("");
+    setState("idle");
+  }
+
+  const isBusy = state === "submitting" || state === "revealing";
+  const hasIssuedCard = Boolean(card || pendingRestore);
+  const hasDraftDetails = Boolean(photo || Object.values(form).some((value) => value.trim()));
+
+  return (
+    <div className="grid gap-10 lg:grid-cols-[minmax(300px,.78fr)_minmax(0,1.22fr)] lg:items-start xl:gap-16">
+      <form className="portal-panel space-y-5 lg:sticky lg:top-6" onSubmit={issue} noValidate>
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-emerald-800">
+          <ShieldCheck className="size-4" aria-hidden="true" /> Academic demonstration
+        </div>
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">Create your demo voter card</h2>
+          <p className="mt-3 text-sm leading-6 text-slate-600">Personalise your voter card to explore the electoral simulation and participate in fictional elections.</p>
+        </div>
+
+        <PhotoSelector
+          photoUrl={photo?.url ?? ""}
+          disabled={!restorationComplete || isBusy || hasIssuedCard}
+          onConfirm={(blob) => {
+            replacePhoto(blob);
+            void saveVoterCardDraft(form, blob).catch(() => setStorageWarning("The photograph is ready in this tab, but could not be saved for restoration."));
+          }}
+          onRemove={() => {
+            replacePhoto();
+            void saveVoterCardDraft(form, undefined).catch(() => undefined);
+          }}
+        />
+
+        {fields.map(({ name, label, autoComplete }) => {
+          const error = errors[name];
+          return (
+            <div className="grid gap-2" key={name}>
+              <label className="text-sm font-semibold" htmlFor={`card-${name}`}>{label}</label>
+              <input
+                id={`card-${name}`}
+                className="h-12 rounded border border-slate-300 bg-white px-3 text-base outline-none transition-[border-color,box-shadow] focus:border-emerald-700 focus:ring-3 focus:ring-emerald-700/15 aria-invalid:border-red-600"
+                value={form[name]}
+                onChange={(event) => {
+                  const next = { ...form, [name]: event.target.value };
+                  setForm(next);
+                  scheduleDraftSave(next);
+                  if (errors[name]) setErrors((current) => ({ ...current, [name]: undefined }));
+                }}
+                required={name !== "middleName"}
+                autoComplete={autoComplete}
+                maxLength={80}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? `card-${name}-error` : undefined}
+                disabled={!restorationComplete || isBusy || hasIssuedCard}
+              />
+              {error ? <p id={`card-${name}-error`} className="text-sm text-red-700">{error}</p> : null}
+            </div>
+          );
+        })}
+
+        {hasDraftDetails && !hasIssuedCard ? (
+          <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-600 underline" onClick={() => void clearDraft()}><Trash2 className="size-4" aria-hidden="true" /> Clear saved details</button>
+        ) : null}
+        {requestError ? <p role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">{requestError}</p> : null}
+        <button className="portal-button w-full" disabled={!restorationComplete || isBusy || hasIssuedCard}>
+          {state === "submitting" ? <><LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> Issuing your card…</> : !restorationComplete ? "Restoring saved details…" : "Generate Voter Card"}
+        </button>
+        <p className="text-xs leading-5 text-slate-500">Names and a confirmed portrait are saved locally for one hour while this draft is edited. The server creates the voter ID and private activation credential only after submission.</p>
+      </form>
+
+      <section ref={presentationRef} className={styles.presentation} aria-label="Voter card presentation">
+        {pendingRestore ? (
+          <div className="mx-auto mt-16 max-w-lg border border-emerald-900/20 bg-white p-6 shadow-xl">
+            <p className="eyebrow">Saved on this browser profile</p>
+            <h3 className="mt-3 text-2xl font-semibold">A demo voter card is available</h3>
+            <p className="mt-3 text-sm leading-6 text-slate-600">Restore it to view the locally saved portrait and remaining registration time. This does not prove ownership or bypass the private activation credential.</p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button type="button" className="portal-button" onClick={() => void restoreIssuedCard()}>Restore saved card</button>
+              <button type="button" className="portal-secondary" onClick={() => void removePendingRestore()}>Remove without viewing</button>
+            </div>
+          </div>
+        ) : card ? (
+          <>
+            <VoterCardReveal key={replayId} card={card} photoUrl={photo?.url} revealing={state === "revealing"} replayId={replayId} expired={state === "expired"} />
+            {state !== "revealing" ? (
+              <VoterCardActions card={card} expired={state === "expired"} onExpire={expireCard} onReplay={replay} onGenerateAnother={() => void generateAnother()} onRemoveLocalDetails={() => void clearIssuedDetails()} />
+            ) : null}
+          </>
+        ) : (
+          <VoterCardPreview fullName={previewName} photoUrl={photo?.url} subdued={state === "submitting"} />
+        )}
+        {storageWarning ? <p role="status" className="mt-4 rounded border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">{storageWarning}</p> : null}
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {state === "submitting" ? "Issuing your voter card. The photograph remains on this device." : state === "revealing" ? "Your voter card was issued successfully." : state === "expired" ? "This voter card has expired." : ""}
+        </div>
+      </section>
+    </div>
+  );
+}
