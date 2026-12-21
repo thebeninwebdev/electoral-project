@@ -18,6 +18,16 @@ jobs:
       MONGODB_DB: electoral_research_ci
       BETTER_AUTH_URL: http://localhost:3000
       BETTER_AUTH_SECRET: test-only-do-not-use-in-production-000000
+    services:
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,5 +38,9 @@ jobs:
         run: npm ci
       - name: Lint
         run: npm run lint
+      - name: Verify election catalogue and actions
+        run: npm run verify:catalogue && npm run verify:election-actions
       - name: Build and check TypeScript
         run: npm run build
+      - name: Verify catalogue API and replay isolation in disposable MongoDB
+        run: npm run verify:catalogue-api

@@ -1,5 +1,6 @@
 import { connectMongoose } from "@/lib/db/mongoose";
 import { ElectionEvent, ElectionRace } from "@/models/election-domain";
+import { isLockedCatalogueEvent, isRetiredEvent } from "@/lib/elections/catalogue";
 import { canPublishResults, raceStatus } from "@/lib/elections/lifecycle";
 import { PublishButton } from "@/components/admin/publish-button";
 import { Status } from "@/components/portal";
@@ -36,7 +37,11 @@ export default async function ResultsAdmin() {
                 <h2 className="my-2 font-semibold">{race.title}</h2>
                 <Status value={event ? raceStatus(race, event) : "draft"} />
               </div>
-              {race.resultsPublishedAt ? (
+              {event && isLockedCatalogueEvent(event) ? (
+                <span className="text-sm font-semibold text-slate-600">
+                  {isRetiredEvent(event) ? "Archived · read only" : "Fixed research results · read only"}
+                </span>
+              ) : race.resultsPublishedAt ? (
                 <span className="text-sm font-semibold text-emerald-800">
                   Published
                 </span>

@@ -38,28 +38,30 @@ References: [Next.js custom servers](https://nextjs.org/docs/app/guides/custom-s
 5. The voter dashboard lists eligible races. Select a candidate, review, explicitly confirm, then check participation.
 6. Close the event. Provisional totals remain public; publish each reviewed final race through `/admin/results`.
 
-Completed/cancelled events cannot normally reopen. Candidate and race changes are restricted once voting or participation begins. Existing ballots must never be reset merely to demonstrate another vote; use another registered test voter.
+Completed/cancelled events cannot normally reopen. Candidate and race changes are restricted once voting or participation begins. Existing ballots must never be reset merely to demonstrate another vote; replay a completed fictional election.
 
-## Current project testing window
+## Permanent historical research catalogue
 
-At the project owner's request, the existing 6 events and 22 races were reopened through **31 December 2026, 23:59:59 WAT**. Ballots were preserved and result-publication flags cleared. This was an explicit maintenance operation, not a relaxation of normal lifecycle controls.
+The old 6-event, 22-race testing dataset is archived by its six reserved slugs. It remains in MongoDB, but no public list, results endpoint, live ballot or replay accepts those retired IDs. The blanket year-end reopening script has been disabled.
 
-The repeatable maintenance script defaults to a preview:
+The primary catalogue is `research-nationwide-v1`: 66 fictional events and 529 races (one presidential, 28 governorship and 500 local/area council races). The fixed scenario is **15 September 2026, 08:00–17:00 WAT**. These events cannot reopen through the app, even if outdated database metadata says they are ongoing. Replay uses separate temporary sessions and ballots and does not affect original results. Research totals come exclusively from the complete authored fixture, never from visitor ballots.
+
+Normal, separately created events may still open and close according to their own scheduled dates. The six retired slugs and research namespace are reserved and cannot be reused in the admin interface.
+
+### Deploy and check existing data
+
+Deploy the application normally. The catalogue policy takes effect immediately without a database mutation. If the nationwide dataset has not been imported, do not reopen or fall back to the old test records: use the guarded one-time national seed in an isolated research/demo/sandbox database. Its preview is `npm run research:seed:plan`.
+
+To inspect and, optionally, reconcile the stored election/race metadata (for example after an older extension script was used):
 
 ```bash
-npx tsx scripts/extend-voting-window.ts
-npx tsx scripts/extend-voting-window.ts --apply
+npm run catalogue:reconcile
+npm run catalogue:reconcile -- --apply --database=<exact MONGODB_DB>
 ```
 
-Applying it backs up event/race configuration in the ignored `output/` directory and records an administrative maintenance entry. It never deletes ballots or voter records.
+Review the preview before applying. Apply refuses incomplete research data, backs up only affected election/race configuration in the ignored `output/` directory, unpublishes the six obsolete events, and restores the fixed research dates and publication metadata. It never modifies candidates, tally rows, visitor sessions or cast ballots. Run only against the intended demo database; deployment itself does not apply the migration.
 
-## Demonstration seeds
-
-`npm run seed:elections` seeds the original six-event, 22-race, 88-candidate demonstration. Ongoing scenarios now end at the year-end testing deadline; override with `ELECTION_VOTING_END` using an ISO timestamp with offset.
-
-Set `ELECTION_SEED_SCENARIO` to `ongoing`, `multiple_ongoing`, `scheduled`, or `completed`. Completed does **not** mean results published. The seed replaces its own sample ballots; do not run it casually against a demonstration you need to preserve.
-
-The geographic catalogue is an incomplete, non-authoritative demonstration subset for Edo, Lagos, and the FCT. Candidate identities are fictional. Catalogue changes do not silently change existing voter or race scopes.
+The destructive original `seed:elections` command is now for explicitly opted-in, isolated test databases only (`LEGACY_TEST_SEED=YES`, test/verify/sandbox database name). It is not part of the public demo setup.
 
 ## Architecture
 

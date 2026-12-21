@@ -102,7 +102,7 @@ export function ElectionHub({ races, demoVoter }: { races: HubRace[]; demoVoter:
       {section(grouped.open.length ? "Open for you" : "Election replays", grouped.open.length ? grouped.open : grouped.replay, grouped.open.length ? undefined : "Practice the complete voting process using a completed fictional election.")}
       {grouped.open.length > 0 && section("Completed elections", grouped.replay, "Replay a fictional election without changing its published result.")}
       {section("Other elections", grouped.later)}
-      {!races.length && <div className="hub-empty"><h2>No eligible elections</h2><p>No published election currently matches this simulation voter.</p></div>}
+      {!races.length && <div className="hub-empty"><h2>No eligible elections</h2><p>No published research election matches your simulation jurisdiction. The historical catalogue may not have been imported yet.</p></div>}
     </>
   );
 }

@@ -4,14 +4,15 @@ import mongoose from "mongoose";
 import { Candidate, ElectionEvent, ElectionGeography, ElectionRace, PoliticalParty } from "../models/election-domain";
 import { normalizeGeoKey, scopedKey } from "../lib/elections/domain";
 import { ResearchTally } from "../models/research-tally";
+import { RESEARCH_NAMESPACE, RESEARCH_START, RESEARCH_END, RESEARCH_PUBLISHED, RESEARCH_EVENT_COUNT, RESEARCH_RACE_COUNT } from "../lib/elections/catalogue";
 
 loadEnvConfig(process.cwd());
 const geography = JSON.parse(readFileSync("data/nigeria-states-lgas.json", "utf8")) as Record<string, string[]>;
 const FCT = "Federal Capital Territory";
 const states = Object.keys(geography).filter((state) => state !== FCT).sort();
 const offCycle = new Set(["Anambra", "Bayelsa", "Edo", "Ekiti", "Imo", "Kogi", "Ondo", "Osun"]);
-const namespace = "research-nationwide-v1";
-const publishedAt = new Date("2026-09-15T19:00:00+01:00");
+const namespace = RESEARCH_NAMESPACE;
+const publishedAt = new Date(RESEARCH_PUBLISHED);
 function illustrativeVotes(office: Office, index: number, ballotPosition: number) {
   // Fixed values only. Not cast ballots, sampled opinions, or actual turnout.
   const base = office === "PRESIDENT" ? 32000
@@ -31,8 +32,8 @@ type RacePlan = { eventSlug: string; office: Office; title: string; state?: stri
 // This is not a historical Nigerian general election or evidence of when software was deployed.
 const fixedWindow: Window = {
   status: "completed",
-  start: new Date("2026-09-15T08:00:00+01:00"),
-  end: new Date("2026-09-15T17:00:00+01:00"),
+  start: new Date(RESEARCH_START),
+  end: new Date(RESEARCH_END),
 };
 
 function buildPlan() {
@@ -78,7 +79,7 @@ function buildPlan() {
     const council = label === "Municipal" ? "Abuja Municipal" : label;
     races.push({ eventSlug: fctSlug, office: "AREA_COUNCIL_CHAIRMAN", title: council + " Area Council Chairmanship (Fictional)", state: "FCT", council, window: fct });
   }
-  if (events.length !== 66 || races.length !== 529) throw new Error("Unexpected national scenario size.");
+  if (events.length !== RESEARCH_EVENT_COUNT || races.length !== RESEARCH_RACE_COUNT) throw new Error("Unexpected national scenario size.");
   const ids = new Set(races.map((r) => [r.eventSlug, r.office, r.state, r.council].join("|")));
   if (ids.size !== races.length) throw new Error("Duplicate geographic races in manifest.");
   return { events, races, governorshipStates, selected };
@@ -206,7 +207,7 @@ async function main() {
     out[race.office] = (out[race.office] ?? 0) + 1;
     return out;
   }, {});
-  console.log(JSON.stringify({ mode: process.argv.includes("--apply") ? "apply" : "dry-run", geographicUnits: 774, events: plan.events.length, racesByOffice: offices, fictionalCandidates: plan.races.length * parties.length, fictionalResultRows: plan.races.length * parties.length, actualVoteRecordsWritten: 0, note: "Fictional scenario: September 15, 2026, 08:00 to 17:00 WAT. All races remain closed. Replay functionality and published fictional results still require implementation." }, null, 2));
+  console.log(JSON.stringify({ mode: process.argv.includes("--apply") ? "apply" : "dry-run", geographicUnits: 774, events: plan.events.length, racesByOffice: offices, fictionalCandidates: plan.races.length * parties.length, fictionalResultRows: plan.races.length * parties.length, actualVoteRecordsWritten: 0, note: "Fictional scenario: September 15, 2026, 08:00 to 17:00 WAT. All races remain closed. Completed research races are replayable without modifying fixed fictional results." }, null, 2));
   if (process.argv.includes("--apply")) await apply(plan);
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

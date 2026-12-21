@@ -1,0 +1,121 @@
+/**
+ * Run after npm run build. Uses a new disposable database only; never hits
+ * deployed endpoints or writes into the configured demo database.
+ */
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { spawn, type ChildProcess } from "node:child_process";
+import { loadEnvConfig } from "@next/env";
+import { MongoClient, ObjectId } from "mongodb";
+import { RETIRED_EVENT_SLUGS, RESEARCH_NAMESPACE, RESEARCH_END } from "../lib/elections/catalogue";
+
+loadEnvConfig(process.cwd());
+const uri = process.env.MONGODB_URI;
+const databaseName = "electoral_verify_catalogue_" + randomUUID().replaceAll("-", "");
+const port = 3123;
+const origin = "http://127.0.0.1:" + port;
+let server: ChildProcess | undefined;
+
+async function main() {
+  if (!uri) throw new Error("MONGODB_URI is required for the isolated API test.");
+  const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
+  await client.connect();
+  const db = client.db(databaseName);
+  try {
+    const start = new Date(Date.now() - 3600000), end = new Date(Date.now() + 3600000);
+    async function addEvent(slug: string) {
+      const eventId = new ObjectId(), raceId = new ObjectId(), candidateIds = Array.from({ length: 3 }, () => new ObjectId());
+      await db.collection("election_events").insertOne({
+        _id: eventId, slug, title: slug, category: "federal", status: "ongoing",
+        electionDate: start, startTime: start, endTime: end, timezone: "Africa/Lagos",
+        electoralAuthority: "Academic verification", geographicScope: "Nigeria", isPublished: true, isDemo: true,
+      });
+      await db.collection("election_races").insertOne({
+        _id: raceId, electionEventId: eventId, office: "PRESIDENT", title: slug, geographicLevel: "national",
+        scopeKey: "nigeria", status: "ongoing", startsAt: start, endsAt: end,
+        displayOrder: 1, isDemo: true, resultsPublishedAt: null,
+      });
+      for (const [index, candidateId] of candidateIds.entries()) {
+        const partyId = new ObjectId();
+        await db.collection("political_parties").insertOne({ _id: partyId, name: slug + " party " + index, abbreviation: partyId.toHexString(), color: "#166534", isActive: true, isDemo: true });
+        await db.collection("candidates").insertOne({ _id: candidateId, electionRaceId: raceId, partyId, fullName: "Fictional candidate " + index, ballotPosition: index + 1, isActive: true, isDemo: true });
+      }
+      return { eventId, raceId, candidateIds };
+    }
+    const legacy = await addEvent(RETIRED_EVENT_SLUGS[0]);
+    const research = await addEvent(RESEARCH_NAMESPACE + "-presidential");
+    const incomplete = await addEvent(RESEARCH_NAMESPACE + "-incomplete-verification");
+    const normal = await addEvent("verification-new-election");
+    const rows = research.candidateIds.map((candidateId, index) => ({ raceId: research.raceId, candidateId, votes: (index + 1) * 100, fixture: RESEARCH_NAMESPACE }));
+    await db.collection("research_fictional_tallies").insertMany(rows);
+    // Simulate a stale old live submission. It must never influence historical totals.
+    await db.collection("anonymous_ballots").insertOne({ raceId: research.raceId, candidateId: research.candidateIds[0], receipt: randomUUID(), submittedAt: start, expiresAt: end });
+    let logs = "";
+    server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
+      env: { ...process.env, MONGODB_DB: databaseName, BETTER_AUTH_URL: origin, BETTER_AUTH_SECRET: randomUUID() + randomUUID() },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    server.stdout?.on("data", (data) => { logs = (logs + data).slice(-3000); });
+    server.stderr?.on("data", (data) => { logs = (logs + data).slice(-3000); });
+    async function request(path: string, method = "GET", body?: unknown, cookie = "") {
+      const response = await fetch(origin + path, { method, headers: { origin, "Content-Type": "application/json", ...(cookie ? { cookie } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), redirect: "manual" });
+      return { status: response.status, data: await response.json().catch(() => null), cookie: response.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ") };
+    }
+    let ready = false;
+    for (let i = 0; i < 100; i++) {
+      try { if ((await request("/api/elections")).status === 200) { ready = true; break; } } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    assert(ready, "Verification server did not start: " + logs);
+    const issued = await request("/api/demo/voter-card", "POST", { state: "Edo", lga: "Oredo" });
+    assert.equal(issued.status, 200);
+    assert.ok(issued.cookie.includes("electoral_simulation="));
+    const cookie = issued.cookie;
+    const dashboard = await request("/api/voter/eligible-races", "GET", undefined, cookie);
+    assert.equal(dashboard.status, 200);
+    const listed = dashboard.data.events.flatMap((event: { races: Array<{ id: string; effectiveStatus: string; endsAt: string }> }) => event.races);
+    assert.equal(listed.some((race: { id: string }) => race.id === String(legacy.raceId)), false);
+    const historical = listed.find((race: { id: string }) => race.id === String(research.raceId));
+    assert.equal(historical.effectiveStatus, "completed");
+    assert.equal(historical.endsAt, new Date(RESEARCH_END).toISOString());
+    assert.equal(listed.find((race: { id: string }) => race.id === String(normal.raceId)).effectiveStatus, "ongoing");
+    assert.equal((await request("/api/elections/" + legacy.eventId)).status, 404);
+    assert.equal((await request("/api/races/" + legacy.raceId + "/results")).status, 404);
+    const before = await request("/api/races/" + research.raceId + "/results");
+    assert.equal(before.data.resultState, "published");
+    assert.equal(before.data.resultSource, "fictional_fixture");
+    assert.equal(before.data.turnout, 600);
+    const missing = await request("/api/races/" + incomplete.raceId + "/results");
+    assert.equal(missing.data.restricted, true);
+    for (const entry of [legacy, research]) {
+      assert.equal((await request("/api/voter/races/" + entry.raceId + "/vote", "POST", { candidateId: String(entry.candidateIds[0]) }, cookie)).status, 403);
+    }
+    const startReplay = (raceId: ObjectId, sessionCookie = cookie) => request("/api/practice/sessions", "POST", { raceId: String(raceId), idempotencyKey: randomUUID() }, sessionCookie);
+    assert.equal((await startReplay(legacy.raceId)).status, 403);
+    const replay = await startReplay(research.raceId);
+    assert.equal(replay.status, 200);
+    const replayPath = "/api/practice/sessions/" + replay.data.sessionId;
+    const voteBody = { candidateId: String(research.candidateIds[0]) };
+    assert.equal((await request(replayPath + "/vote", "POST", voteBody, cookie)).status, 200);
+    assert.equal((await request(replayPath + "/vote", "POST", voteBody, cookie)).status, 409);
+    assert.equal((await request(replayPath, "GET", undefined, cookie)).data.total, 1);
+    assert.equal((await request(replayPath, "GET")).status, 404);
+    assert.equal((await startReplay(research.raceId)).status, 200);
+    const after = await request("/api/races/" + research.raceId + "/results");
+    assert.deepEqual(after.data, before.data);
+    assert.equal(await db.collection("anonymous_ballots").countDocuments(), 1);
+    assert.equal(await db.collection("practice_ballots").countDocuments(), 1);
+    const aggregate = await request("/api/elections/results");
+    assert.equal(aggregate.status, 200);
+    assert.equal(aggregate.data.events.some((event: { id: string }) => event.id === String(legacy.eventId)), false);
+    const aggregatedResearch = aggregate.data.events.find((event: { id: string }) => event.id === String(research.eventId)).races[0];
+    assert.equal(aggregatedResearch.turnout, 600);
+    assert.equal(aggregatedResearch.resultSource, "fictional_fixture");
+    console.log("PASS: retired IDs hidden and blocked; historical live writes blocked; isolated replays and immutable research totals; normal lifecycle preserved.");
+  } finally {
+    server?.kill();
+    if (databaseName.startsWith("electoral_verify_catalogue_")) await db.dropDatabase();
+    await client.close();
+  }
+}
+main().catch((error) => { console.error(error); process.exitCode = 1; });

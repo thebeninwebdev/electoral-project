@@ -7,7 +7,8 @@ import {
 } from "@/models/election-domain";
 import { AuditLog } from "@/models/audit-log";
 import { getVoterModel } from "@/models/voter";
-import { effectiveStatus } from "@/lib/elections/lifecycle";
+import { eventStatus } from "@/lib/elections/lifecycle";
+import { isLockedCatalogueEvent, isRetiredEvent } from "@/lib/elections/catalogue";
 import { formatElectionTime } from "@/lib/elections/format";
 export const dynamic = "force-dynamic";
 export default async function AdminPage() {
@@ -21,7 +22,9 @@ export default async function AdminPage() {
       ElectionRace().find().lean(),
       Candidate().find({ isActive: true }).select("electionRaceId").lean(),
     ]);
-  const empty = races.filter(
+  const editableEventIds = new Set(events.filter((event) => !isLockedCatalogueEvent(event)).map((event) => String(event._id)));
+  const editableRaces = races.filter((race) => editableEventIds.has(String(race.electionEventId)));
+  const empty = editableRaces.filter(
     (r) => !candidates.some((c) => String(c.electionRaceId) === String(r._id)),
   );
   return (
@@ -42,7 +45,7 @@ export default async function AdminPage() {
               {
                 events.filter(
                   (e) =>
-                    effectiveStatus(e.status, e.startTime, e.endTime) ===
+                    eventStatus(e) ===
                     status,
                 ).length
               }
@@ -50,6 +53,7 @@ export default async function AdminPage() {
           </div>
         ))}
       </div>
+      <p className="mt-3 text-sm text-slate-600">{events.filter(isRetiredEvent).length} archived test events (read only).</p>
       <div className="my-6 grid gap-5 md:grid-cols-2">
         <section className="portal-panel">
           <h2 className="text-xl font-semibold">Electoral register</h2>
@@ -72,7 +76,7 @@ export default async function AdminPage() {
             {empty.length} races have no active candidates.
           </p>
           <p className="mt-2 text-sm">
-            {races.filter((r) => !r.resultsPublishedAt).length} races have
+            {editableRaces.filter((r) => !r.resultsPublishedAt).length} configurable races have
             unpublished results.
           </p>
           <Link

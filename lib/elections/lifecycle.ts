@@ -1,9 +1,12 @@
+import { isRetiredEvent, isResearchEvent } from "./catalogue";
+
 type Window = {
   status: string;
   startsAt: Date | string;
   endsAt: Date | string;
 };
 type EventWindow = {
+  slug?: string;
   status: string;
   startTime: Date | string;
   endTime: Date | string;
@@ -27,13 +30,14 @@ export function effectiveStatus(
   if (now >= new Date(endsAt)) return "completed";
   return "ongoing";
 }
+export function eventStatus(event: EventWindow, now = new Date()) {
+  if (isRetiredEvent(event)) return "cancelled";
+  if (isResearchEvent(event)) return "completed";
+  return effectiveStatus(event.status, event.startTime, event.endTime, now);
+}
 export function raceStatus(race: Window, event: EventWindow, now = new Date()) {
-  const parent = effectiveStatus(
-    event.status,
-    event.startTime,
-    event.endTime,
-    now,
-  );
+  if (isRetiredEvent(event)) return "cancelled";
+  const parent = eventStatus(event, now);
   if (!event.isPublished || parent === "draft") return "draft";
   if (parent === "cancelled") return "cancelled";
   if (["draft", "cancelled"].includes(race.status)) return race.status;
@@ -47,8 +51,7 @@ export function canPublishResults(
 ) {
   return (
     event.isPublished &&
-    effectiveStatus(event.status, event.startTime, event.endTime, now) ===
-      "completed" &&
+    eventStatus(event, now) === "completed" &&
     raceStatus(race, event, now) === "completed"
   );
 }

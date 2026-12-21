@@ -1,7 +1,8 @@
 ﻿import "server-only";
 import { randomUUID } from "crypto";
 import { Types } from "mongoose";
-import { raceStatus, canPublishResults, resultState } from "./lifecycle";
+import { eventStatus, raceStatus, canPublishResults, resultState } from "./lifecycle";
+import { catalogueEventView, catalogueRaceView, hasCompleteResearchTallies, isLockedCatalogueEvent, isResearchEvent, publicElectionFilter, RESEARCH_NAMESPACE, RESEARCH_PUBLISHED } from "./catalogue";
 import { DomainError } from "@/lib/api-error";
 import { audited } from "@/lib/audit";
 import { getSimulationSession } from "@/lib/simulation/session";
@@ -14,7 +15,6 @@ import {
   raceScope,
 } from "@/lib/elections/domain";
 import {
-  effectiveStatus,
   isVoterEligibleForRace,
 } from "@/lib/elections/race-eligibility";
 import {
@@ -91,17 +91,13 @@ export async function getAuthenticatedVoter() {
 export async function listElectionEvents(status?: string) {
   await connectMongoose();
   const events = await ElectionEvent()
-    .find({ isPublished: true, status: { $nin: ["draft", "cancelled"] } })
+    .find(publicElectionFilter())
     .sort({ startTime: 1 })
     .lean();
   const mapped = events.map((event) => ({
-    ...event,
+    ...catalogueEventView(event),
     id: id(event._id),
-    effectiveStatus: effectiveStatus(
-      event.status,
-      event.startTime,
-      event.endTime,
-    ),
+    effectiveStatus: eventStatus(event),
   }));
   return plain(
     status
@@ -116,19 +112,14 @@ export async function getElectionEvent(eventId: string) {
   const event = await ElectionEvent()
     .findOne({
       _id: eventId,
-      isPublished: true,
-      status: { $nin: ["draft", "cancelled"] },
+      ...publicElectionFilter(),
     })
     .lean();
   return event
     ? plain({
-        ...event,
+        ...catalogueEventView(event),
         id: id(event._id),
-        effectiveStatus: effectiveStatus(
-          event.status,
-          event.startTime,
-          event.endTime,
-        ),
+        effectiveStatus: eventStatus(event),
       })
     : null;
 }
@@ -147,7 +138,7 @@ export async function getRacesForEvent(eventId: string) {
     .lean();
   return plain(
     races.map((race) => ({
-      ...race,
+      ...catalogueRaceView(race, event),
       id: id(race._id),
       effectiveStatus: raceStatus(race, event),
     })),
@@ -179,7 +170,7 @@ export async function getVoterElectionDashboard(): Promise<VoterDashboard | null
   if (!context) return null;
   await connectMongoose();
   const events = await ElectionEvent()
-    .find({ isPublished: true, status: { $nin: ["draft", "cancelled"] } })
+    .find(publicElectionFilter())
     .sort({ startTime: 1 })
     .lean();
   const eventIds = events.map((event) => event._id);
@@ -227,15 +218,11 @@ export async function getVoterElectionDashboard(): Promise<VoterDashboard | null
     events: events
       .filter((event) => byEvent.has(id(event._id)))
       .map((event) => ({
-        ...event,
+        ...catalogueEventView(event),
         id: id(event._id),
-        effectiveStatus: effectiveStatus(
-          event.status,
-          event.startTime,
-          event.endTime,
-        ),
+        effectiveStatus: eventStatus(event),
         races: (byEvent.get(id(event._id)) ?? []).map((race) => ({
-          ...race,
+          ...catalogueRaceView(race, event),
           id: id(race._id),
           hasVoted: voted.has(id(race._id)),
           candidateCount: counts.get(id(race._id)) ?? 0,
@@ -312,7 +299,7 @@ export async function getRaceForVoter(raceId: string) {
   return plain({
     context,
     race: {
-      ...race,
+      ...catalogueRaceView(race, event),
       id: id(race._id),
       effectiveStatus: raceStatus(race, event),
     },
@@ -353,8 +340,8 @@ export async function submitRaceVote(raceId: string, candidateId: string) {
       .lean();
     if (!race || !event || !voter || !isVoterEligibleForRace(voter, race))
       throw new DomainError("You are not eligible for this race.");
-    if (raceStatus(race, event) !== "ongoing")
-      throw new DomainError("Voting is not open for this race.");
+    if (isLockedCatalogueEvent(event) || raceStatus(race, event) !== "ongoing")
+      throw new DomainError("Voting is not open for this race. Completed research elections can only be replayed.");
     if (!candidate)
       throw new DomainError("Select a valid candidate for this race.");
     if (session) {
@@ -459,7 +446,8 @@ export async function getRaceResults(raceId: string) {
     : null;
   if (!race || !event) return null;
   const status = raceStatus(race, event);
-  const state = resultState(race, event);
+  let state = resultState(race, event);
+  const research = isResearchEvent(event);
   if (state === "unavailable")
     return { restricted: true, status };
   const [candidates, tallies, fictionalTallies] = await Promise.all([
@@ -468,14 +456,21 @@ export async function getRaceResults(raceId: string) {
       .sort({ ballotPosition: 1 })
       .populate("partyId")
       .lean(),
-    AnonymousBallot().aggregate([
+    research ? Promise.resolve([]) : AnonymousBallot().aggregate([
       { $match: { raceId: new Types.ObjectId(raceId) } },
       { $group: { _id: "$candidateId", votes: { $sum: 1 } } },
     ]),
-    race.isDemo && state === "published"
-      ? ResearchTally().find({ raceId: new Types.ObjectId(raceId) }).lean()
+    research || (race.isDemo && state === "published")
+      ? ResearchTally().find({ raceId: new Types.ObjectId(raceId), ...(research ? { fixture: RESEARCH_NAMESPACE } : {}) }).lean()
       : Promise.resolve([]),
   ]);
+  if (research) {
+    if (!hasCompleteResearchTallies(candidates, fictionalTallies))
+      return { restricted: true, status };
+    // The v1 fixture was authored for publication at the fixed scenario date.
+    // A legacy testing script may have cleared the publication flag.
+    state = "published";
+  }
   const isFixture = fictionalTallies.length > 0;
   const tally = new Map<string, number>(
     isFixture
@@ -487,7 +482,7 @@ export async function getRaceResults(raceId: string) {
     resultState: state,
     resultsPublished: state === "published",
     resultSource: isFixture ? "fictional_fixture" : "recorded_ballots",
-    race: { ...race, id: id(race._id), effectiveStatus: status },
+    race: { ...catalogueRaceView(race, event), ...(research ? { resultsPublishedAt: new Date(RESEARCH_PUBLISHED) } : {}), id: id(race._id), effectiveStatus: status },
     turnout,
     candidates: candidates.map((candidate) => ({
       ...candidate,
@@ -511,6 +506,8 @@ export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
     return event && resultState(race, event) !== "unavailable";
   });
   const raceIds = visible.map((race) => race._id);
+  const researchEventIds = new Set(events.filter(isResearchEvent).map((event) => event.id));
+  const recordedRaceIds = visible.filter((race) => !researchEventIds.has(id(race.electionEventId))).map((race) => race._id);
   const [candidates, tallies, fictionalTallies] = await Promise.all([
     Candidate()
       .find({ electionRaceId: { $in: raceIds } })
@@ -518,7 +515,7 @@ export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
       .populate("partyId")
       .lean(),
     AnonymousBallot().aggregate([
-      { $match: { raceId: { $in: raceIds } } },
+      { $match: { raceId: { $in: recordedRaceIds } } },
       {
         $group: {
           _id: { raceId: "$raceId", candidateId: "$candidateId" },
@@ -545,28 +542,34 @@ export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
       races: races
         .filter((race) => id(race.electionEventId) === event.id)
         .map((race) => {
-          const available = visibleIds.has(id(race._id));
-          const state = resultState(race, event);
-          const isFixture = Boolean(race.isDemo && state === "published" && fixtureRaceIds.has(id(race._id)));
+          let available = visibleIds.has(id(race._id));
+          let state = resultState(race, event);
+          const research = isResearchEvent(event);
+          const raceCandidates = candidates.filter((candidate) => id(candidate.electionRaceId) === id(race._id));
+          const researchTallies = research ? fictionalTallies.filter((tally) =>
+            id(tally.raceId) === id(race._id) && tally.fixture === RESEARCH_NAMESPACE) : [];
+          if (research) {
+            available = available && hasCompleteResearchTallies(raceCandidates, researchTallies);
+            state = available ? "published" : "unavailable";
+          }
+          const isFixture = research ? available : Boolean(race.isDemo && state === "published" && fixtureRaceIds.has(id(race._id)));
+          const researchCounts = new Map(researchTallies.map((row) => [id(row.candidateId), row.votes]));
           const results = available
-            ? candidates
-                .filter(
-                  (candidate) => id(candidate.electionRaceId) === id(race._id),
-                )
-                .map((candidate) => ({
+            ? raceCandidates.map((candidate) => ({
                   ...candidate,
                   id: id(candidate._id),
                   votes:
-                    (isFixture ? fictionalCounts : counts).get(id(race._id) + ":" + id(candidate._id)) ?? 0,
+                    (research ? researchCounts.get(id(candidate._id)) : (isFixture ? fictionalCounts : counts).get(id(race._id) + ":" + id(candidate._id))) ?? 0,
                 }))
             : [];
           return {
-            ...race,
+            ...catalogueRaceView(race, event),
+            ...(research && isFixture ? { resultsPublishedAt: new Date(RESEARCH_PUBLISHED) } : {}),
             id: id(race._id),
             effectiveStatus: raceStatus(race, event),
             resultsPublished: state === "published",
             resultState: state,
-            resultSource: isFixture ? "fictional_fixture" : "recorded_ballots",
+            resultSource: research && !available ? undefined : isFixture ? "fictional_fixture" : "recorded_ballots",
             turnout: available
               ? results.reduce((sum, candidate) => sum + candidate.votes, 0)
               : null,
@@ -585,7 +588,7 @@ export async function publishRaceResults(raceId: string) {
     const event = race
       ? await ElectionEvent().findById(race.electionEventId).lean()
       : null;
-    if (!race || !event || !canPublishResults(race, event))
+    if (!race || !event || isLockedCatalogueEvent(event) || !canPublishResults(race, event))
       throw new DomainError(
         "Close the election and race before publishing results.",
       );
@@ -635,9 +638,13 @@ export async function publishRaceResults(raceId: string) {
 export async function saveElectionEvent(raw: unknown, eventId?: string) {
   await connectMongoose();
   const input = electionEventInputSchema.parse(raw);
+  if (isLockedCatalogueEvent(input)) throw new DomainError("This identifier belongs to a reserved, immutable demonstration catalogue.");
   if (eventId) {
     if (!Types.ObjectId.isValid(eventId))
       throw new DomainError("Invalid election identifier.");
+    const existing = await ElectionEvent().findById(eventId).lean();
+    if (!existing || isLockedCatalogueEvent(existing)) throw new DomainError("This election is unavailable or locked.");
+    if (["completed", "cancelled"].includes(eventStatus(existing))) throw new DomainError("A closed election cannot be reconfigured.");
     if (await ElectionRace().exists({ electionEventId: eventId }))
       throw new DomainError(
         "Events with races are locked. Use lifecycle controls or create a new event.",
@@ -670,6 +677,12 @@ export async function saveRace(raw: unknown, raceId?: string) {
     throw new DomainError("Invalid race identifier.");
   const event = await ElectionEvent().findById(input.electionEventId).lean();
   if (!event) throw new DomainError("Election event does not exist.");
+  if (isLockedCatalogueEvent(event)) throw new DomainError("This demonstration catalogue is immutable.");
+  if (raceId) {
+    const previous = await ElectionRace().findById(raceId).lean();
+    if (!previous || id(previous.electionEventId) !== input.electionEventId) throw new DomainError("A race cannot move between elections.");
+    if (["completed", "cancelled"].includes(raceStatus(previous, event))) throw new DomainError("A closed race cannot be reconfigured.");
+  }
   if (input.startsAt < event.startTime || input.endsAt > event.endTime)
     throw new DomainError("Race dates must be inside the election window.");
   if (
@@ -684,13 +697,13 @@ export async function saveRace(raw: unknown, raceId?: string) {
     throw new DomainError("Race area council must match the event.");
   if (
     ["completed", "cancelled"].includes(
-      effectiveStatus(event.status, event.startTime, event.endTime),
+      eventStatus(event),
     )
   )
     throw new DomainError("A closed election cannot be reconfigured.");
   if (
     raceId &&
-    effectiveStatus(event.status, event.startTime, event.endTime) === "ongoing"
+    eventStatus(event) === "ongoing"
   )
     throw new DomainError("An open election cannot be reconfigured.");
   if (raceId && (await RaceParticipation().exists({ raceId })))
@@ -757,7 +770,7 @@ export async function saveCandidate(raw: unknown, candidateId?: string) {
     throw new DomainError("Candidate race or active party does not exist.");
   const event = await ElectionEvent().findById(race.electionEventId).lean();
   if (
-    !event ||
+    !event || isLockedCatalogueEvent(event) ||
     ["ongoing", "completed", "cancelled"].includes(raceStatus(race, event))
   )
     throw new DomainError("Configure candidates before voting opens.");
@@ -795,11 +808,8 @@ export async function setEventStatus(eventId: string, status: string) {
   return audited("election.status." + status, "election", eventId, async () => {
     const event = await ElectionEvent().findById(eventId).lean();
     if (!event) throw new DomainError("Election not found.");
-    const current = effectiveStatus(
-      event.status,
-      event.startTime,
-      event.endTime,
-    );
+    if (isLockedCatalogueEvent(event)) throw new DomainError("Archived and historical research elections cannot be reopened or modified.");
+    const current = eventStatus(event);
     if (["completed", "cancelled"].includes(current) && status !== current)
       throw new DomainError(
         "A closed election cannot be reopened. Create a new event.",
