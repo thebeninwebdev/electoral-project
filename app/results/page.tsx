@@ -1,11 +1,12 @@
 import { PublicHeader, Footer, EmptyState } from "@/components/portal";
 import { LiveResults } from "@/components/elections/live-results";
+import { isResearchEvent } from "@/lib/elections/catalogue";
 import { getStoredElectionResults } from "@/lib/elections/service";
 
 export const dynamic = "force-dynamic";
 export default async function ResultsPage() {
   const data = await getStoredElectionResults().catch(() => null);
-  const fictional = data?.filter((event) => event.isDemo) ?? [];
+  const fictional = data?.filter(isResearchEvent) ?? [];
   return (<>
     <PublicHeader />
     <main id="main-content" className="portal-container py-12">
@@ -24,7 +25,7 @@ export default async function ResultsPage() {
         <EmptyState title="Fictional election data has not been imported">
           Published sample results will be available after the one-time guarded database seed.
         </EmptyState>
-      ) : <LiveResults initialEvents={fictional} demoOnly />}
+      ) : <LiveResults initialEvents={fictional} researchOnly />}
     </main>
     <Footer />
   </>);

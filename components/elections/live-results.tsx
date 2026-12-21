@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
+import { isResearchEvent } from "@/lib/elections/catalogue";
 import { AnimatedCount } from "./animated-count";
 import { useLiveResults, type ResultEvent } from "./use-live-results";
 export function LiveResults({
@@ -9,11 +10,13 @@ export function LiveResults({
   activeOnly = false,
   eventId,
   demoOnly = false,
+  researchOnly = false,
 }: {
   initialEvents: ResultEvent[] | null;
   activeOnly?: boolean;
   eventId?: string;
   demoOnly?: boolean;
+  researchOnly?: boolean;
 }) {
   const { events, updated, failed, connected } = useLiveResults(initialEvents);
   const [filter, setFilter] = useState(initialEvents?.[0]?.id ?? "");
@@ -21,6 +24,7 @@ export function LiveResults({
     (e) =>
       (!eventId || e.id === eventId) &&
       (!demoOnly || e.isDemo) &&
+      (!researchOnly || isResearchEvent(e)) &&
       (!activeOnly || e.effectiveStatus === "ongoing"),
   );
   const shown = available.filter((e) => !filter || e.id === filter);
@@ -105,7 +109,7 @@ export function LiveResults({
                           ? "Published final result"
                           : race.resultState === "provisional"
                             ? "Closed - provisional"
-                            : "Voting has not opened"}
+                            : race.effectiveStatus === "completed" ? "Sample results unavailable" : "Voting has not opened"}
                     </span>
                   </div>
                   {race.turnout === null ? (

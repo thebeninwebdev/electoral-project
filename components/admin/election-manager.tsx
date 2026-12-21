@@ -98,7 +98,7 @@ export function ElectionManager({ events, races, parties, candidates }: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [edit, setEdit] = useState<Item | null>(null);
-  const [eventId, setEventId] = useState(events[0]?.id ?? "");
+  const [eventId, setEventId] = useState(events.find((e) => !e.catalogueLocked)?.id ?? "");
   const parent = events.find((e) => e.id === eventId);
   const allowed = offices[parent?.category ?? "federal"];
   const [office, setOffice] = useState("PRESIDENT");
@@ -316,7 +316,7 @@ export function ElectionManager({ events, races, parties, candidates }: Props) {
                     onChange={(e) => setEventId(e.target.value)}
                     required
                   >
-                    {events.map((e) => (
+                    {events.filter((e) => !e.catalogueLocked).map((e) => (
                       <option key={e.id} value={e.id}>
                         {e.title}
                       </option>
@@ -417,7 +417,7 @@ export function ElectionManager({ events, races, parties, candidates }: Props) {
                     required
                   >
                     <option value="">Choose a race</option>
-                    {races.map((r) => (
+                    {races.filter((r) => !r.catalogueLocked).map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.title}
                       </option>
@@ -502,8 +502,8 @@ export function ElectionManager({ events, races, parties, candidates }: Props) {
               type="submit"
               disabled={
                 busy ||
-                (tab === "race" && !events.length) ||
-                (tab === "candidate" && (!races.length || !parties.length))
+                (tab === "race" && !events.some((e) => !e.catalogueLocked)) ||
+                (tab === "candidate" && (!races.some((r) => !r.catalogueLocked) || !parties.length))
               }
               className="sm:col-span-2"
             >
@@ -526,12 +526,13 @@ export function ElectionManager({ events, races, parties, candidates }: Props) {
                 <div>
                   <h3 className="font-semibold">{event.title}</h3>
                   <p className="mt-1 text-sm text-slate-600">
-                    {event.status} -{" "}
+                    {event.catalogueRetired ? "Archived · legacy test data" : event.catalogueLocked ? "Completed · historical research" : event.status} -{" "}
                     {races.filter((r) => r.eventId === event.id).length} races
                   </p>
                 </div>
                 <Button
                   variant="outline"
+                  disabled={busy || Boolean(event.catalogueLocked)}
                   onClick={() =>
                     change("event", {
                       ...event,
@@ -549,7 +550,7 @@ export function ElectionManager({ events, races, parties, candidates }: Props) {
                     <Button
                       key={status}
                       variant="outline"
-                      disabled={busy}
+                      disabled={busy || Boolean(event.catalogueLocked)}
                       onClick={() => {
                         if (
                           window.confirm(
@@ -601,6 +602,7 @@ export function ElectionManager({ events, races, parties, candidates }: Props) {
               <span>{race.title}</span>
               <Button
                 variant="outline"
+                disabled={busy || Boolean(race.catalogueLocked)}
                 onClick={() =>
                   change("race", {
                     ...race,
@@ -629,7 +631,7 @@ export function ElectionManager({ events, races, parties, candidates }: Props) {
                   {races.find((r) => r.id === c.electionRaceId)?.title}
                 </p>
               </div>
-              <Button variant="outline" onClick={() => change("candidate", c)}>
+              <Button variant="outline" disabled={busy || Boolean(races.find((r) => r.id === c.electionRaceId)?.catalogueLocked)} onClick={() => change("candidate", c)}>
                 Edit
               </Button>
             </div>

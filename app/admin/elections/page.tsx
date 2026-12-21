@@ -1,4 +1,5 @@
 import { ElectionManager } from "@/components/admin/election-manager";
+import { catalogueEventView, catalogueRaceView, isLockedCatalogueEvent, isRetiredEvent } from "@/lib/elections/catalogue";
 import { connectMongoose } from "@/lib/db/mongoose";
 import {
   Candidate,
@@ -27,6 +28,12 @@ export default async function AdminElectionsPage() {
         })),
       ),
     );
+  const eventById = new Map(events.map((event) => [String(event._id), event]));
+  const eventRows = events.map((event) => ({ ...catalogueEventView(event), catalogueLocked: isLockedCatalogueEvent(event), catalogueRetired: isRetiredEvent(event) }));
+  const raceRows = races.map((race) => {
+    const parent = eventById.get(String(race.electionEventId));
+    return { ...(parent ? catalogueRaceView(race, parent) : race), catalogueLocked: !!parent && isLockedCatalogueEvent(parent) };
+  });
   return (
     <>
       <p className="eyebrow">Election configuration</p>
@@ -36,8 +43,8 @@ export default async function AdminElectionsPage() {
         All displayed times use Africa/Lagos (WAT).
       </p>
       <ElectionManager
-        events={list(events)}
-        races={list(races)}
+        events={list(eventRows)}
+        races={list(raceRows)}
         parties={list(parties)}
         candidates={list(candidates)}
       />

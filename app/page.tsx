@@ -1,12 +1,13 @@
 ﻿import Link from "next/link";
 import { PublicHeader, Footer } from "@/components/portal";
+import { isResearchEvent } from "@/lib/elections/catalogue";
 import { getStoredElectionResults } from "@/lib/elections/service";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const records = await getStoredElectionResults().catch(() => null);
-  const fictional = (records ?? []).filter((event) => event.isDemo);
+  const fictional = (records ?? []).filter(isResearchEvent);
   const races = fictional.flatMap((event) => event.races);
   const published = races.filter((race) => race.resultState === "published");
   const presidential = published.find((race) => race.office === "PRESIDENT");

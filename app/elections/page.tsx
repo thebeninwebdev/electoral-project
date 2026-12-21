@@ -1,6 +1,7 @@
 ﻿import Link from "next/link";
 import { PublicHeader, Footer, EmptyState } from "@/components/portal";
 import { EventCentre } from "@/components/elections/event-centre";
+import { isResearchEvent } from "@/lib/elections/catalogue";
 import { getStoredElectionResults } from "@/lib/elections/service";
 
 export const dynamic = "force-dynamic";
@@ -10,11 +11,11 @@ export default async function ElectionsPage({ searchParams }: {
   const { category, state } = await searchParams;
   const data = await getStoredElectionResults().catch(() => null);
   const events = (data ?? []).filter((event) =>
-    event.isDemo &&
+    isResearchEvent(event) &&
     (!category || event.category === category) &&
     (!state || event.stateKey === state),
   );
-  const states = [...new Set((data ?? []).filter((event) => event.isDemo).map((event) => event.stateKey).filter((value): value is string => typeof value === "string" && value.length > 0))].sort();
+  const states = [...new Set((data ?? []).filter(isResearchEvent).map((event) => event.stateKey).filter((value): value is string => typeof value === "string" && value.length > 0))].sort();
 
   return (<>
     <PublicHeader />

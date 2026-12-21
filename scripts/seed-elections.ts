@@ -14,13 +14,16 @@ loadEnvConfig(process.cwd());
 const uri = process.env.MONGODB_URI;
 const dbName = process.env.MONGODB_DB ?? "electoral_voting";
 if (!uri) throw new Error("MONGODB_URI must be configured.");
+if (process.env.LEGACY_TEST_SEED !== "YES" || process.env.NODE_ENV === "production" || !/(^|[_-])(test|verify|sandbox)([_-]|$)/i.test(dbName)) {
+  throw new Error("The legacy catalogue is retired. This destructive fixture seed is restricted to explicit isolated test databases (LEGACY_TEST_SEED=YES). Use research:seed:plan for the public catalogue.");
+}
 
 const scenario = process.env.ELECTION_SEED_SCENARIO ?? "multiple_ongoing";
 const now = new Date();
 const day = 86_400_000;
-// Keep the academic ongoing scenario available through the requested testing year.
+// Only an isolated test fixture; it cannot create public catalogue entries.
 const testingEnd = new Date(
-  process.env.ELECTION_VOTING_END ?? "2026-12-31T23:59:59.999+01:00",
+  process.env.ELECTION_VOTING_END ?? new Date(now.getTime() + day).toISOString(),
 );
 const windows = {
   multiple_ongoing: {
