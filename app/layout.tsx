@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LocalVoterCardMaintenance } from "@/components/demo/local-voter-card-maintenance";
 import "./globals.css";
+import "./polling.css";
 
 export const metadata: Metadata = {
   title: {

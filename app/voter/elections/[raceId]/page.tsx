@@ -1,3 +1,4 @@
+/* Previous ballot page retained in Git history; the shared workspace is composed separately.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell, EmptyState } from "@/components/portal";
@@ -66,3 +67,5 @@ export default async function RacePage({
     </AppShell>
   );
 }
+*/
+export { default } from "./live-ballot-page";

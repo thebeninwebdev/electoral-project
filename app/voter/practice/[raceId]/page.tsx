@@ -1,3 +1,4 @@
+/* Previous replay page retained in Git history; the shared workspace is composed separately.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell, EmptyState } from "@/components/portal";
@@ -33,3 +34,5 @@ export default async function PracticePage({ params }: { params: Promise<{ raceI
     </AppShell>
   );
 }
+*/
+export { default } from "./replay-ballot-page";

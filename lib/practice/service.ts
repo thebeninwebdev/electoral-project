@@ -6,7 +6,7 @@ import { getRaceForVoter } from "@/lib/elections/service";
 
 type PracticeSession = {
   _id: ObjectId; voterId: ObjectId; raceId: ObjectId;
-  createdAt: Date; expiresAt: Date;
+  idempotencyKey: string; createdAt: Date; expiresAt: Date;
 };
 type PracticeBallot = {
   sessionId: ObjectId; candidateId: ObjectId;
@@ -19,6 +19,14 @@ async function collections() {
   const ballots = getDatabase().collection<PracticeBallot>("practice_ballots");
   await Promise.all([
     sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    sessions.createIndex(
+      { voterId: 1, raceId: 1, idempotencyKey: 1 },
+      {
+        unique: true,
+        name: "idempotent_practice_start_v2",
+        partialFilterExpression: { idempotencyKey: { $type: "string" } },
+      },
+    ),
     ballots.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     ballots.createIndex({ sessionId: 1 }, { unique: true, name: "one_practice_ballot_per_session" }),
   ]);
@@ -31,16 +39,27 @@ async function authorizeRace(raceId: string) {
       !view.eligible || view.race.effectiveStatus !== "completed") return null;
   return view;
 }
-export async function startPractice(raceId: string) {
+export async function startPractice(raceId: string, idempotencyKey: string) {
   const race = await authorizeRace(raceId);
   if (!race) return { status: 403, message: "This completed demonstration election is not available to your voter profile." };
   const { sessions } = await collections();
   const now = new Date();
-  const result = await sessions.insertOne({
-    voterId: race.context!.voter._id, raceId: new ObjectId(raceId),
-    createdAt: now, expiresAt: new Date(now.getTime() + duration),
-  } as PracticeSession);
-  return { status: 200, sessionId: String(result.insertedId), raceId };
+  const voterId = race.context!.voter._id;
+  const raceObjectId = new ObjectId(raceId);
+  const existing = await sessions.findOne({ voterId, raceId: raceObjectId, idempotencyKey, expiresAt: { $gt: now } });
+  if (existing) return { status: 200, sessionId: String(existing._id), raceId, restored: true };
+  const parentExpiry = new Date(race.context!.session.expiresAt).getTime();
+  const expiresAt = new Date(Math.min(now.getTime() + duration, parentExpiry));
+  try {
+    const result = await sessions.insertOne({ voterId, raceId: raceObjectId, idempotencyKey, createdAt: now, expiresAt } as PracticeSession);
+    return { status: 200, sessionId: String(result.insertedId), raceId, restored: false };
+  } catch (error) {
+    if (error instanceof MongoServerError && error.code === 11000) {
+      const restored = await sessions.findOne({ voterId, raceId: raceObjectId, idempotencyKey, expiresAt: { $gt: now } });
+      if (restored) return { status: 200, sessionId: String(restored._id), raceId, restored: true };
+    }
+    return { status: 503, message: "The replay could not be started. Please try again." };
+  }
 }
 async function findSession(sessionId: string) {
   if (!ObjectId.isValid(sessionId)) return null;

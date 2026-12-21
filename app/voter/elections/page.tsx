@@ -1,3 +1,4 @@
+/* Previous catalogue retained in Git history; valid links now resolve to the canonical hub.
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/portal";
 import { VoterRaces } from "@/components/elections/voter-races";
@@ -18,3 +19,5 @@ export default async function ElectionsPage() {
     </AppShell>
   );
 }
+*/
+export { default } from "./canonical-page";

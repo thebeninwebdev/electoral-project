@@ -1,4 +1,5 @@
-﻿import Link from "next/link";
+/* Previous dashboard retained in Git history; the canonical implementation is composed separately.
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell, EmptyState } from "@/components/portal";
 import { VoterRaces } from "@/components/elections/voter-races";
@@ -107,3 +108,5 @@ export default async function DashboardPage() {
     </AppShell>
   );
 }
+*/
+export { default } from "./digital-polling-page";

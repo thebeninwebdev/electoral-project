@@ -50,7 +50,7 @@ export function ReplayWorkflow({ raceId, title, candidates }: {
     try {
       const response = await fetch("/api/practice/sessions", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ raceId }),
+        body: JSON.stringify({ raceId, idempotencyKey: crypto.randomUUID() }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || "The replay could not be started.");

@@ -15,6 +15,8 @@
     "verify:api": "tsx scripts/verify-api.ts",
     "verify:realtime": "node --test scripts/verify-realtime.mjs",
     "verify:voter-card-local": "tsx --test scripts/verify-voter-card-local.ts",
+    "verify:election-actions": "tsx --test scripts/verify-election-actions.ts",
+    "verify:digital-polling": "node scripts/verify-digital-polling-station.mjs",
     "research:seed:plan": "tsx scripts/seed-national-research.ts",
     "research:seed:apply": "tsx scripts/seed-national-research.ts --apply"
   },

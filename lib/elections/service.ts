@@ -56,6 +56,7 @@ type VoterDashboard = {
           id: string;
           effectiveStatus: string;
           hasVoted: boolean;
+          candidateCount: number;
         }
       >;
     }
@@ -198,6 +199,11 @@ export async function getVoterElectionDashboard(): Promise<VoterDashboard | null
       raceId: { $in: eligibleRaces.map((race) => race._id) },
     })
     .lean();
+  const candidateCounts = await Candidate().aggregate<{ _id: Types.ObjectId; count: number }>([
+    { $match: { electionRaceId: { $in: eligibleRaces.map((race) => race._id) }, isActive: true } },
+    { $group: { _id: "$electionRaceId", count: { $sum: 1 } } },
+  ]);
+  const counts = new Map(candidateCounts.map((item) => [id(item._id), item.count]));
   const voted = new Set(participations.map((item) => id(item.raceId)));
   const byEvent = new Map<string, typeof eligibleRaces>();
   for (const race of eligibleRaces) {
@@ -232,6 +238,7 @@ export async function getVoterElectionDashboard(): Promise<VoterDashboard | null
           ...race,
           id: id(race._id),
           hasVoted: voted.has(id(race._id)),
+          candidateCount: counts.get(id(race._id)) ?? 0,
           effectiveStatus: raceStatus(race, event),
         })),
       })),
