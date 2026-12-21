@@ -526,7 +526,7 @@ export function ElectionManager({ events, races, parties, candidates }: Props) {
                 <div>
                   <h3 className="font-semibold">{event.title}</h3>
                   <p className="mt-1 text-sm text-slate-600">
-                    {event.catalogueRetired ? "Archived · legacy test data" : event.catalogueLocked ? "Completed · historical research" : event.status} -{" "}
+                    {event.catalogueRetired ? "Closed · replay only" : event.catalogueLocked ? "Completed · historical research" : event.status} -{" "}
                     {races.filter((r) => r.eventId === event.id).length} races
                   </p>
                 </div>

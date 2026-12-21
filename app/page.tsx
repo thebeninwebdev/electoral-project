@@ -1,16 +1,18 @@
 ﻿import Link from "next/link";
 import { PublicHeader, Footer } from "@/components/portal";
-import { isResearchEvent } from "@/lib/elections/catalogue";
+import { EventCentre } from "@/components/elections/event-centre";
+import { isDemoCatalogueEvent, isLegacyDemoEvent } from "@/lib/elections/catalogue";
 import { getStoredElectionResults } from "@/lib/elections/service";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const records = await getStoredElectionResults().catch(() => null);
-  const fictional = (records ?? []).filter(isResearchEvent);
+  const fictional = (records ?? []).filter(isDemoCatalogueEvent);
+  const featured = [...fictional.filter(isLegacyDemoEvent), ...fictional.filter((event) => !isLegacyDemoEvent(event))].slice(0, 6);
   const races = fictional.flatMap((event) => event.races);
   const published = races.filter((race) => race.resultState === "published");
-  const presidential = published.find((race) => race.office === "PRESIDENT");
+  const presidential = published.find((race) => race.office === "PRESIDENT" && race.resultSource === "fictional_fixture");
   const candidates = presidential?.candidates ?? [];
   const total = presidential?.turnout ?? 0;
   const stats = [
@@ -44,7 +46,7 @@ export default async function HomePage() {
               </div>
               <p className="mt-7 text-xs leading-6 text-slate-300">
                 All identities, candidates and vote totals are fictional.
-                Not affiliated with or operated by INEC. Historical reference: 15 September 2026.
+                Not affiliated with or operated by INEC.
               </p>
             </div>
             <aside className="self-center border border-white/20">
@@ -64,6 +66,17 @@ export default async function HomePage() {
               </p>
             </aside>
           </div>
+        </section>
+
+        <section className="portal-container py-14">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <h2 className="text-2xl font-semibold sm:text-3xl">Closed elections</h2>
+              <p className="mt-3 text-sm text-slate-600">Explore the elections and practise voting without changing their original results.</p>
+            </div>
+            <Link href="/elections" className="font-semibold text-emerald-800 underline">View all elections</Link>
+          </div>
+          {records ? <EventCentre events={featured} /> : <p>Election catalogue temporarily unavailable.</p>}
         </section>
 
         <section className="portal-container py-14" id="election-results">
@@ -105,10 +118,9 @@ export default async function HomePage() {
             </div>
           ) : (
             <div className="portal-panel">
-              <h3 className="font-semibold">Fictional results are not yet available</h3>
+              <h3 className="font-semibold">Published sample results are not yet available</h3>
               <p className="mt-3 text-sm leading-7 text-slate-600">
-                The research dataset has not been imported or the database cannot be reached.
-                No results will be invented when database records are unavailable.
+                You can still practise completed elections. Original counts, where available, can be explored on the results page.
               </p>
             </div>
           )}

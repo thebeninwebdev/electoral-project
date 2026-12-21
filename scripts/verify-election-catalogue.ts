@@ -5,7 +5,7 @@ import { eventStatus, raceStatus, resultState } from "../lib/elections/lifecycle
 import {
   RETIRED_EVENT_SLUGS, RESEARCH_NAMESPACE, RESEARCH_START, RESEARCH_END,
   catalogueEventView, catalogueRaceView, hasCompleteResearchTallies,
-  isLockedCatalogueEvent, publicElectionFilter,
+  isLegacyDemoEvent, isLockedCatalogueEvent, publicElectionFilter,
 } from "../lib/elections/catalogue";
 
 const now = new Date("2026-12-21T13:00:00+01:00");
@@ -15,16 +15,30 @@ const reopened = { status: "ongoing", startsAt, endsAt };
 const event = { status: "ongoing", startTime: startsAt, endTime: endsAt, isPublished: true };
 const research = { ...event, slug: RESEARCH_NAMESPACE + "-presidential" };
 
-test("all six old seed events fail closed even with a valid ongoing window", () => {
+test("all six original demo events stay closed and replayable even if unpublished or scheduled to close in the future", () => {
   assert.equal(RETIRED_EVENT_SLUGS.length, 6);
   for (const slug of RETIRED_EVENT_SLUGS) {
-    const archived = { ...event, slug };
-    assert.equal(eventStatus(archived, now), "cancelled");
-    assert.equal(raceStatus(reopened, archived, now), "cancelled");
-    assert.equal(resultState(reopened, archived, now), "unavailable");
-    assert.ok(isLockedCatalogueEvent(archived));
-    assert.ok(publicElectionFilter().slug.$nin.includes(slug));
+    for (const isPublished of [true, false]) {
+      const original = { ...event, slug, isDemo: true, isPublished };
+      assert.equal(eventStatus(original, now), "completed");
+      assert.equal(raceStatus(reopened, original, now), "completed");
+      assert.equal(resultState(reopened, original, now), "provisional");
+      assert.ok(isLockedCatalogueEvent(original));
+      assert.ok(isLegacyDemoEvent(original));
+      const visible = catalogueEventView(original);
+      assert.equal(visible.isPublished, true);
+      assert.equal(visible.status, "completed");
+      assert.equal(visible.endTime, endsAt);
+      assert.equal(original.isPublished, isPublished); // no database mutation
+      assert.equal(catalogueRaceView(reopened, original).status, "completed");
+      assert.equal(catalogueRaceView(reopened, original).endsAt, endsAt);
+      assert.equal(raceStatus({ ...reopened, status: "cancelled" }, original, now), "cancelled");
+      assert.equal(raceStatus({ ...reopened, status: "draft" }, original, now), "draft");
+      assert.equal(resolveElectionAction({ id: slug, hasVoted: true, isDemo: true, effectiveStatus: raceStatus(reopened, original, now) }, true).label, "Simulate voting");
+    }
+    assert.equal(eventStatus({ ...event, slug, isDemo: false }, now), "cancelled");
   }
+  assert.deepEqual(publicElectionFilter().$or[1], { slug: { $in: [...RETIRED_EVENT_SLUGS] }, isDemo: true });
 });
 
 test("reopened research metadata never permits live voting or changes the historical dates", () => {

@@ -113,7 +113,7 @@ try {
   await screenshot("dashboard-mobile");
 
   await viewport(1280);
-  await clickText("button", "Replay election");
+  await clickText("button", "Simulate voting");
   await waitFor("document.querySelectorAll('input[type=radio]').length > 0", 30000);
   assert.equal(await cdp.evaluate("document.querySelectorAll('input[type=radio]').length > 0"), true);
   await assertNoOverflow();
@@ -150,7 +150,7 @@ try {
   await viewport(390, 844);
   await navigate("/dashboard", 500);
   await waitFor("document.querySelector('h1')?.textContent === 'Your elections'");
-  await clickText("button", "Replay election");
+  await clickText("button", "Simulate voting");
   await waitFor("document.querySelectorAll('input[type=radio]').length > 0", 30000);
   await assertNoOverflow();
   await screenshot("candidate-ballot-mobile");

@@ -3,6 +3,7 @@ import { LiveResults } from "@/components/elections/live-results";
 import { notFound } from "next/navigation";
 import { PublicHeader, Footer, Status } from "@/components/portal";
 import { getStoredElectionResults } from "@/lib/elections/service";
+import { isLegacyDemoEvent } from "@/lib/elections/catalogue";
 import { formatElectionTime } from "@/lib/elections/format";
 export const dynamic = "force-dynamic";
 export default async function ElectionPage({
@@ -38,7 +39,9 @@ export default async function ElectionPage({
             evaluation.
           </p>
         )}
-        <div className="portal-panel my-8 grid gap-5 sm:grid-cols-2">
+        {isLegacyDemoEvent(event) ? (
+          <div className="portal-panel my-8">Voting is closed. Eligible demo voters can simulate voting without changing the original results.</div>
+        ) : <div className="portal-panel my-8 grid gap-5 sm:grid-cols-2">
           <div>
             <p className="eyebrow">Opens</p>
             <p className="mt-2">{formatElectionTime(event.startTime)}</p>
@@ -47,7 +50,8 @@ export default async function ElectionPage({
             <p className="eyebrow">Closes</p>
             <p className="mt-2">{formatElectionTime(event.endTime)}</p>
           </div>
-        </div>
+        </div>}
+        {event.isDemo && event.effectiveStatus === "completed" && <Link href="/dashboard" className="portal-button mb-8 inline-flex">Simulate voting</Link>}
         <h2 className="mb-5 text-2xl font-semibold">Electoral races</h2>
         <LiveResults initialEvents={[event]} eventId={eventId} />
       </main>

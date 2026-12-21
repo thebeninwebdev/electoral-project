@@ -42,15 +42,15 @@ Completed/cancelled events cannot normally reopen. Candidate and race changes ar
 
 ## Permanent historical research catalogue
 
-The old 6-event, 22-race testing dataset is archived by its six reserved slugs. It remains in MongoDB, but no public list, results endpoint, live ballot or replay accepts those retired IDs. The blanket year-end reopening script has been disabled.
+The original 6-event, 22-race demo is still public, permanently closed and available for eligible practice voting. Its six reserved slugs are retired from live voting, not removed from the catalogue. Existing original results retain their recorded publication state; practice ballots are stored separately. The blanket year-end reopening script has been disabled.
 
-The primary catalogue is `research-nationwide-v1`: 66 fictional events and 529 races (one presidential, 28 governorship and 500 local/area council races). The fixed scenario is **15 September 2026, 08:00–17:00 WAT**. These events cannot reopen through the app, even if outdated database metadata says they are ongoing. Replay uses separate temporary sessions and ballots and does not affect original results. Research totals come exclusively from the complete authored fixture, never from visitor ballots.
+The optional expanded catalogue is `research-nationwide-v1`: 66 fictional events and 529 races (one presidential, 28 governorship and 500 local/area council races). The fixed scenario is **15 September 2026, 08:00–17:00 WAT**. These events cannot reopen through the app, even if outdated database metadata says they are ongoing. Replay uses separate temporary sessions and ballots and does not affect original results. Research totals come exclusively from the complete authored fixture, never from visitor ballots.
 
-Normal, separately created events may still open and close according to their own scheduled dates and appear for eligible visitors in the dashboard. The public historical catalogue and sample-results showcase display only the national research fixture. The six retired slugs and research namespace are reserved and cannot be reused in the admin interface.
+Normal, separately created events may still open and close according to their own scheduled dates and appear for eligible visitors in the dashboard. The public catalogue displays both the original closed demo and the optional research fixture. The six retired slugs and research namespace are reserved and cannot be reused in the admin interface.
 
 ### Deploy and check existing data
 
-**Before deploying the catalogue policy, confirm the national dataset exists in the database the deployment actually uses.** The policy takes effect immediately and intentionally does not fall back to the retired events. If the database has only the original test data, first import the missing national fixture into that same academic demo database. No data mutation occurs during deployment. The original isolated-database seed path is still supported. Its offline manifest preview is `npm run research:seed:plan`.
+**No import or migration is required to display and replay the original demo.** Known legacy demo events are projected as completed, even if an older migration unpublished them or a stale schedule has not ended. Their existing IDs, dates, candidates and ballots are preserved. The national fixture is an optional additional dataset. Its offline manifest preview is `npm run research:seed:plan`.
 
 From the branch containing this change, configure the local environment for the intended academic demo database. Do not copy secrets into source control. For an existing demo, first read-only inspect the target:
 
@@ -64,7 +64,7 @@ Then set `RESEARCH_SEED_APPLY=YES` in your local shell and run:
 npm run research:seed:apply -- --into-existing-demo --database=<exact MONGODB_DB>
 ```
 
-The coexistence import requires an explicit database name, rejects unrecognised or non-demo election records and conflicting research party identifiers, and inserts only missing fixture rows. It does not reset the original election windows, candidates, users or ballots. It can be retried after an interrupted import. Run the reconciliation preview below and verify `ready: true` (66 research events, 529 research races, 529 complete tally sets) before deploying.
+The coexistence import requires an explicit database name, rejects unrecognised or non-demo election records and conflicting research party identifiers, and inserts only missing fixture rows. It does not reset the original election windows, candidates, users or ballots. It can be retried after an interrupted import. Run the reconciliation preview below and verify `ready: true` (66 research events, 529 research races, 529 complete tally sets) if importing the optional nationwide fixture.
 
 To inspect and, optionally, reconcile the stored election/race metadata (for example after an older extension script was used):
 
@@ -73,7 +73,7 @@ npm run catalogue:reconcile
 npm run catalogue:reconcile -- --apply --database=<exact MONGODB_DB>
 ```
 
-Review the preview before applying. Apply refuses incomplete research data, backs up only affected election/race configuration in the ignored `output/` directory, unpublishes the six obsolete events, and restores the fixed research dates and publication metadata. It never modifies candidates, tally rows, visitor sessions or cast ballots. Run only against the intended demo database; deployment itself does not apply the migration.
+Review the preview before applying. Apply backs up election/race configuration in the ignored `output/` directory, closes and republishes the six known demo events, and restores fixed research metadata only if the expanded fixture is complete. Incomplete research data is left untouched. It never modifies candidates, tally rows, visitor sessions or cast ballots. Run only against the intended demo database; deployment itself does not apply the migration.
 
 The destructive original `seed:elections` command is now for explicitly opted-in, isolated test databases only (`LEGACY_TEST_SEED=YES`, test/verify/sandbox database name). It is not part of the public demo setup.
 

@@ -45,7 +45,7 @@ async function main() {
       note: "No ballot, participation, voter, candidate or result-tally records will be deleted or rewritten.",
     }, null, 2));
     if (!apply) return;
-    if (!ready) throw new Error("Research catalogue is missing or incomplete. Resolve the one-time seed before applying metadata changes.");
+    if (!legacy.length && !ready) throw new Error("No existing legacy demo elections or complete research fixture to reconcile.");
 
     // Store only election/race configuration before writing. Existing ballot
     // records, fixed tally rows and simulation sessions are never touched.
@@ -55,21 +55,23 @@ async function main() {
     const backup = "output/catalogue-reconciliation-" + now.getTime() + ".json";
     writeFileSync(backup, JSON.stringify({ database, savedAt: now, events: [...legacy, ...research], races: [...legacyRaces, ...researchRaces] }, null, 2), { flag: "wx", mode: 0o600 });
     const audit = await db.collection("administrative_audit_log").insertOne({
-      actorId: "project-maintenance", action: "catalogue.retire-legacy-and-lock-research",
+      actorId: "project-maintenance", action: "catalogue.close-legacy-and-lock-research",
       entity: "election-catalogue", entityId: RESEARCH_NAMESPACE, outcome: "requested", timestamp: now,
     });
     // Scope every update to the reviewed documents. Idempotent if interrupted.
-    await events.updateMany({ _id: { $in: legacyIds }, isDemo: true }, { $set: { isPublished: false, updatedAt: now } });
-    await events.updateMany({ _id: { $in: legacyIds }, isDemo: true, status: { $in: ["scheduled", "ongoing"] } }, { $set: { status: "completed", updatedAt: now } });
+    await events.updateMany({ _id: { $in: legacyIds }, isDemo: true }, { $set: { isPublished: true, status: "completed", updatedAt: now } });
     await races.updateMany({ _id: { $in: legacyRaces.map((race) => race._id) }, status: { $in: ["scheduled", "ongoing"] } }, { $set: { status: "completed", updatedAt: now } });
-    await events.updateMany({ _id: { $in: researchIds }, isDemo: true }, {
-      $set: { status: "completed", electionDate: start, startTime: start, endTime: end, isPublished: true, updatedAt: now },
-    });
-    await races.updateMany({ _id: { $in: researchRaceIds }, isDemo: true }, {
-      $set: { status: "completed", startsAt: start, endsAt: end, resultsPublishedAt: new Date(RESEARCH_PUBLISHED), updatedAt: now },
-    });
+    // An optional partial national import must not prevent closing the original demo.
+    if (ready) {
+      await events.updateMany({ _id: { $in: researchIds }, isDemo: true }, {
+        $set: { status: "completed", electionDate: start, startTime: start, endTime: end, isPublished: true, updatedAt: now },
+      });
+      await races.updateMany({ _id: { $in: researchRaceIds }, isDemo: true }, {
+        $set: { status: "completed", startsAt: start, endsAt: end, resultsPublishedAt: new Date(RESEARCH_PUBLISHED), updatedAt: now },
+      });
+    }
     await db.collection("administrative_audit_log").updateOne({ _id: audit.insertedId }, { $set: { outcome: "completed" } });
-    console.log(JSON.stringify({ applied: true, backup, legacyEventsRetired: legacy.length, researchRacesLocked: researchRaces.length }, null, 2));
+    console.log(JSON.stringify({ applied: true, backup, legacyEventsClosed: legacy.length, researchRacesLocked: ready ? researchRaces.length : 0 }, null, 2));
   } finally {
     await client.close();
   }
