@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { DigitalBallotForm, type PublishedResult } from "@/components/elections/digital-ballot-form";
 import type { BallotCandidate } from "@/components/elections/ballot-form";
 
 type SessionState = { status: number; sessionId: string; total: number; expiresAt: string };
+
+async function loadSession(id: string): Promise<SessionState | null> {
+  const response = await fetch(`/api/practice/sessions/${id}`, { cache: "no-store" });
+  return response.ok ? await response.json() as SessionState : null;
+}
 
 export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publishedResult }: {
   raceId: string;
@@ -21,15 +26,6 @@ export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publ
   const [message, setMessage] = useState("");
   const key = `electoral-project:replay:${raceId}`;
 
-  const load = useCallback(async (id: string) => {
-    const response = await fetch(`/api/practice/sessions/${id}`, { cache: "no-store" });
-    if (!response.ok) return false;
-    const body = await response.json() as SessionState;
-    setSessionId(id);
-    setCompleted(body.total > 0);
-    return true;
-  }, []);
-
   useEffect(() => {
     let active = true;
     const stored = sessionStorage.getItem(key);
@@ -38,13 +34,18 @@ export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publ
       return () => { active = false; };
     }
     // Restoring an external session is the synchronization this effect owns.
-    void load(stored).then((valid) => {
+    void loadSession(stored).then((body) => {
       if (!active) return;
-      if (!valid) sessionStorage.removeItem(key);
+      if (body) {
+        setSessionId(stored);
+        setCompleted(body.total > 0);
+      } else {
+        sessionStorage.removeItem(key);
+      }
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }).catch(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [key, load]);
+  }, [key]);
 
   async function begin() {
     if (starting) return;
