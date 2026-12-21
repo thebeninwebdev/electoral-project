@@ -50,7 +50,21 @@ Normal, separately created events may still open and close according to their ow
 
 ### Deploy and check existing data
 
-Deploy the application normally. The catalogue policy takes effect immediately without a database mutation. If the nationwide dataset has not been imported, do not reopen or fall back to the old test records: use the guarded one-time national seed in an isolated research/demo/sandbox database. Its preview is `npm run research:seed:plan`.
+**Before deploying the catalogue policy, confirm the national dataset exists in the database the deployment actually uses.** The policy takes effect immediately and intentionally does not fall back to the retired events. If the database has only the original test data, first import the missing national fixture into that same academic demo database. No data mutation occurs during deployment. The original isolated-database seed path is still supported. Its offline manifest preview is `npm run research:seed:plan`.
+
+From the branch containing this change, configure the local environment for the intended academic demo database. Do not copy secrets into source control. For an existing demo, first read-only inspect the target:
+
+```bash
+npm run research:seed:inspect -- --into-existing-demo --database=<exact MONGODB_DB>
+```
+
+Then set `RESEARCH_SEED_APPLY=YES` in your local shell and run:
+
+```bash
+npm run research:seed:apply -- --into-existing-demo --database=<exact MONGODB_DB>
+```
+
+The coexistence import requires an explicit database name, rejects unrecognised or non-demo election records and conflicting research party identifiers, and inserts only missing fixture rows. It does not reset the original election windows, candidates, users or ballots. It can be retried after an interrupted import. Run the reconciliation preview below and verify `ready: true` (66 research events, 529 research races, 529 complete tally sets) before deploying.
 
 To inspect and, optionally, reconcile the stored election/race metadata (for example after an older extension script was used):
 

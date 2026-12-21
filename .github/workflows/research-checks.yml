@@ -42,5 +42,7 @@ jobs:
         run: npm run verify:catalogue && npm run verify:election-actions
       - name: Build and check TypeScript
         run: npm run build
+      - name: Verify one-time import into an existing disposable demo database
+        run: npm run verify:research-import
       - name: Verify catalogue API and replay isolation in disposable MongoDB
         run: npm run verify:catalogue-api

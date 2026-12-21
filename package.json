@@ -18,11 +18,13 @@
     "verify:election-actions": "tsx --test scripts/verify-election-actions.ts",
     "verify:digital-polling": "node scripts/verify-digital-polling-station.mjs",
     "verify:ballot-ceremony": "node --experimental-strip-types --test scripts/verify-ballot-ceremony.mjs",
-    "research:seed:plan": "tsx scripts/seed-national-research.ts",
-    "research:seed:apply": "tsx scripts/seed-national-research.ts --apply",
-    "catalogue:reconcile": "tsx scripts/reconcile-election-catalogue.ts",
+    "research:seed:plan": "node --import tsx scripts/seed-national-research.ts",
+    "research:seed:apply": "node --import tsx scripts/seed-national-research.ts --apply",
+    "catalogue:reconcile": "node --import tsx scripts/reconcile-election-catalogue.ts",
     "verify:catalogue": "node --import tsx --test scripts/verify-election-catalogue.ts",
-    "verify:catalogue-api": "node --import tsx scripts/verify-election-catalogue-api.ts"
+    "verify:catalogue-api": "node --import tsx scripts/verify-election-catalogue-api.ts",
+    "research:seed:inspect": "node --import tsx scripts/seed-national-research.ts --inspect",
+    "verify:research-import": "node --import tsx scripts/verify-research-import.ts"
   },
   "dependencies": {
     "@better-auth/mongo-adapter": "^1.6.23",
