@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { DigitalBallotForm, type PublishedResult } from "@/components/elections/digital-ballot-form";
 import type { BallotCandidate } from "@/components/elections/ballot-form";
 
 type SessionState = { status: number; sessionId: string; total: number; expiresAt: string };
+
+async function loadSession(id: string): Promise<SessionState | null> {
+  const response = await fetch(`/api/practice/sessions/${id}`, { cache: "no-store" });
+  return response.ok ? await response.json() as SessionState : null;
+}
 
 export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publishedResult }: {
   raceId: string;
@@ -21,15 +26,6 @@ export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publ
   const [message, setMessage] = useState("");
   const key = `electoral-project:replay:${raceId}`;
 
-  const load = useCallback(async (id: string) => {
-    const response = await fetch(`/api/practice/sessions/${id}`, { cache: "no-store" });
-    if (!response.ok) return false;
-    const body = await response.json() as SessionState;
-    setSessionId(id);
-    setCompleted(body.total > 0);
-    return true;
-  }, []);
-
   useEffect(() => {
     let active = true;
     const stored = sessionStorage.getItem(key);
@@ -38,14 +34,18 @@ export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publ
       return () => { active = false; };
     }
     // Restoring an external session is the synchronization this effect owns.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load(stored).then((valid) => {
+    void loadSession(stored).then((body) => {
       if (!active) return;
-      if (!valid) sessionStorage.removeItem(key);
+      if (body) {
+        setSessionId(stored);
+        setCompleted(body.total > 0);
+      } else {
+        sessionStorage.removeItem(key);
+      }
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }).catch(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [key, load]);
+  }, [key]);
 
   async function begin() {
     if (starting) return;
@@ -71,17 +71,6 @@ export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publ
 
   if (loading) return <div className="workspace-loading" role="status">Preparing your ballot…</div>;
 
-  if (completed) return (
-    <section className="vote-success compact-success">
-      <div className="success-mark" aria-hidden="true">✓</div>
-      <p className="section-kicker">Replay complete</p>
-      <h1>Your practice vote has been recorded.</h1>
-      <p>This replay is complete. The published results remain unchanged.</p>
-      <div className="success-actions"><button className="primary-action" onClick={() => void begin()} disabled={starting}>{starting ? "Starting…" : "Replay again"}</button><Link className="secondary-action" href="/dashboard">Return to elections</Link></div>
-      {publishedResult.available && <div className="published-result-link"><Link href="/results">View the published fictional result</Link><span>{publishedResult.total.toLocaleString("en-NG")} sample votes</span></div>}
-    </section>
-  );
-
   if (!sessionId) return (
     <section className="replay-start">
       <p className="section-kicker">Election replay</p>
@@ -94,6 +83,7 @@ export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publ
   );
 
   return <DigitalBallotForm
+    key={sessionId}
     raceId={raceId}
     raceTitle={title}
     jurisdiction={jurisdiction}
@@ -102,6 +92,9 @@ export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publ
     statusEndpoint={`/api/practice/sessions/${sessionId}`}
     practiceMode
     publishedResult={publishedResult}
+    initiallyRecorded={completed}
+    replayStarting={starting}
+    replayError={message}
     onReplayAgain={() => void begin()}
   />;
 }

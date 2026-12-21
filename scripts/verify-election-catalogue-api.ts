@@ -4,10 +4,12 @@
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { promisify } from "node:util";
 import { loadEnvConfig } from "@next/env";
 import { MongoClient, ObjectId } from "mongodb";
 import { RETIRED_EVENT_SLUGS, RESEARCH_NAMESPACE, RESEARCH_END } from "../lib/elections/catalogue";
+import { checkVoteRetry } from "../lib/elections/vote-retry";
 
 loadEnvConfig(process.cwd());
 const uri = process.env.MONGODB_URI;
@@ -79,6 +81,7 @@ async function main() {
     assert.equal(issued.status, 200);
     assert.ok(issued.cookie.includes("electoral_simulation="));
     const cookie = issued.cookie;
+    const readStatus = (path: string, options: RequestInit) => fetch(origin + path, { ...options, headers: { cookie } });
     for (const path of ["/", "/elections", "/dashboard"]) {
       const page = await fetch(origin + path, { headers: { cookie }, redirect: "manual" });
       assert.equal(page.status, 200, path);
@@ -126,13 +129,21 @@ async function main() {
       assert.equal(simulation.status, 200);
       const path = "/api/practice/sessions/" + simulation.data.sessionId;
       const ballot = { candidateId: String(original.candidateIds[1]) };
+      assert.equal(await checkVoteRetry(path, true, readStatus), "unconfirmed");
       assert.equal((await request(path + "/vote", "POST", ballot, cookie)).status, 200);
+      const sessionsBeforeRetry = await db.collection("practice_sessions").countDocuments();
+      const ballotsBeforeRetry = await db.collection("practice_ballots").countDocuments();
+      assert.equal(await checkVoteRetry(path, true, readStatus), "recorded");
+      assert.equal(await checkVoteRetry(path, true, readStatus), "recorded");
+      assert.equal(await db.collection("practice_sessions").countDocuments(), sessionsBeforeRetry);
+      assert.equal(await db.collection("practice_ballots").countDocuments(), ballotsBeforeRetry);
       assert.equal((await request(path + "/vote", "POST", ballot, cookie)).status, 409);
       assert.equal((await request(path, "GET", undefined, cookie)).data.total, 1);
     }
     const repeat = await startReplay(legacy.raceId);
     assert.equal(repeat.status, 200);
     assert.equal((await request("/api/practice/sessions/" + repeat.data.sessionId, "GET", undefined, cookie)).data.total, 0);
+    assert.equal(await checkVoteRetry("/api/practice/sessions/" + repeat.data.sessionId, true, readStatus), "unconfirmed");
     assert.deepEqual((await request("/api/races/" + legacy.raceId + "/results")).data, legacyBefore.data);
     const replay = await startReplay(research.raceId);
     assert.equal(replay.status, 200);
@@ -154,6 +165,16 @@ async function main() {
     const aggregatedResearch = aggregate.data.events.find((event: { id: string }) => event.id === String(research.eventId)).races[0];
     assert.equal(aggregatedResearch.turnout, 600);
     assert.equal(aggregatedResearch.resultSource, "fictional_fixture");
+    if (process.env.VERIFY_DUPLICATE_VOTE_UI === "1") {
+      const browserCheck = await promisify(execFile)(process.execPath, ["scripts/verify-digital-polling-station.mjs", "--duplicate-only"], {
+        env: { ...process.env, DEMO_URL: origin },
+        timeout: 180000,
+      });
+      console.log(browserCheck.stdout);
+      assert.deepEqual((await request("/api/races/" + legacy.raceId + "/results")).data, legacyBefore.data);
+      assert.deepEqual((await request("/api/races/" + research.raceId + "/results")).data, before.data);
+      assert.equal(await db.collection("anonymous_ballots").countDocuments(), 2);
+    }
     console.log("PASS: six original demo events visible and closed; live votes blocked; repeatable isolated practice ballots; original and research counts unchanged; ordinary lifecycle preserved.");
   } finally {
     server?.kill();
