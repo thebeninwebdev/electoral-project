@@ -131,8 +131,18 @@ try {
   await screenshot("ballot-review");
   await clickText("button", "Cast practice vote");
   await waitFor("Boolean(document.querySelector('.ceremony-screen')) || Boolean(document.querySelector('.vote-success'))", 20000);
-  await delay(700);
-  await screenshot("ballot-drop");
+  if (await cdp.evaluate("Boolean(document.querySelector('.ceremony-screen'))")) {
+    await waitFor("document.querySelector('.ballot-ceremony-canvas')?.width > 0");
+    assert.equal(await cdp.evaluate("document.querySelector('.ceremony-screen')?.getAttribute('aria-modal')"), "true");
+    assert.equal(await cdp.evaluate("Boolean(document.querySelector('.ceremony-skip'))"), true);
+    await delay(450);
+    await screenshot("ballot-fold");
+    await delay(1050);
+    await screenshot("ballot-insertion");
+    if (await cdp.evaluate("Boolean(document.querySelector('.ceremony-skip'))")) {
+      await cdp.evaluate("document.querySelector('.ceremony-skip').click()");
+    }
+  }
   await waitFor("document.querySelector('h1')?.textContent?.includes('practice vote has been recorded')", 6000);
   assert.equal((await cdp.evaluate("document.querySelector('h1')?.textContent"))?.includes("practice vote has been recorded"), true);
   await screenshot("vote-confirmation");
@@ -148,6 +158,12 @@ try {
   await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   assert.equal(await cdp.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches"), true);
   assert.equal(await cdp.evaluate("getComputedStyle(document.querySelector('.candidate-option')).transitionDuration"), "0s");
+  await cdp.evaluate("document.querySelector('input[type=radio]').click()");
+  await clickText("button", "Review ballot");
+  await clickText("button", "Cast practice vote");
+  await waitFor("document.querySelector('h1')?.textContent?.includes('practice vote has been recorded')", 20000);
+  assert.equal(await cdp.evaluate("Boolean(document.querySelector('.ceremony-screen'))"), false);
+  await screenshot("reduced-motion-confirmation");
   console.log("Digital polling station browser QA passed. Screenshots:", screenshots);
 } finally {
   cdp.close();
