@@ -40,7 +40,7 @@ export function raceStatus(race: Window, event: EventWindow, now = new Date()) {
   const parent = eventStatus(event, now);
   if (!event.isPublished || parent === "draft") return "draft";
   if (parent === "cancelled") return "cancelled";
-  if (["draft", "cancelled"].includes(race.status)) return race.status;
+  if (["draft", "cancelled", "completed"].includes(race.status)) return race.status;
   if (parent === "scheduled" || parent === "completed") return parent;
   return effectiveStatus(race.status, race.startsAt, race.endsAt, now);
 }

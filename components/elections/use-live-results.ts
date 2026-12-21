@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 export type ResultEvent = {
   id: string;
+  slug?: string;
   title: string;
   effectiveStatus: string;
   isDemo?: boolean;

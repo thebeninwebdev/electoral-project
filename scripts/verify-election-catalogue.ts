@@ -48,6 +48,7 @@ test("normal manually created elections retain temporal lifecycle and result rul
   assert.equal(isLockedCatalogueEvent(normal), false);
   assert.equal(raceStatus(reopened, normal, now), "ongoing");
   assert.equal(raceStatus(reopened, normal, endsAt), "completed");
+  assert.equal(raceStatus({ ...reopened, status: "completed" }, normal, new Date(startsAt.getTime() - 1)), "completed");
   assert.equal(raceStatus(reopened, normal, new Date(startsAt.getTime() - 1)), "scheduled");
   assert.equal(raceStatus(reopened, { ...normal, status: "cancelled" }, now), "cancelled");
   assert.equal(raceStatus(reopened, { ...normal, isPublished: false }, now), "draft");

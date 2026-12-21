@@ -67,6 +67,9 @@ async function main() {
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
     assert(ready, "Verification server did not start: " + logs);
+    // Confirm the server is connected to this randomly generated database
+    // before issuing any test session or submitting a ballot.
+    assert.equal((await request("/api/elections/" + research.eventId)).status, 200, "Refusing writes: server did not load the isolated fixture.");
     const issued = await request("/api/demo/voter-card", "POST", { state: "Edo", lga: "Oredo" });
     assert.equal(issued.status, 200);
     assert.ok(issued.cookie.includes("electoral_simulation="));

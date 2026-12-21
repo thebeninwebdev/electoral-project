@@ -46,7 +46,7 @@ The old 6-event, 22-race testing dataset is archived by its six reserved slugs. 
 
 The primary catalogue is `research-nationwide-v1`: 66 fictional events and 529 races (one presidential, 28 governorship and 500 local/area council races). The fixed scenario is **15 September 2026, 08:00–17:00 WAT**. These events cannot reopen through the app, even if outdated database metadata says they are ongoing. Replay uses separate temporary sessions and ballots and does not affect original results. Research totals come exclusively from the complete authored fixture, never from visitor ballots.
 
-Normal, separately created events may still open and close according to their own scheduled dates. The six retired slugs and research namespace are reserved and cannot be reused in the admin interface.
+Normal, separately created events may still open and close according to their own scheduled dates and appear for eligible visitors in the dashboard. The public historical catalogue and sample-results showcase display only the national research fixture. The six retired slugs and research namespace are reserved and cannot be reused in the admin interface.
 
 ### Deploy and check existing data
 
