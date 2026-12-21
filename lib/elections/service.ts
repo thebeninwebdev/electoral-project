@@ -808,7 +808,7 @@ export async function setEventStatus(eventId: string, status: string) {
   return audited("election.status." + status, "election", eventId, async () => {
     const event = await ElectionEvent().findById(eventId).lean();
     if (!event) throw new DomainError("Election not found.");
-    if (isLockedCatalogueEvent(event)) throw new DomainError("Archived and historical research elections cannot be reopened or modified.");
+    if (isLockedCatalogueEvent(event)) throw new DomainError("Closed demo and historical research elections cannot be reopened or modified.");
     const current = eventStatus(event);
     if (["completed", "cancelled"].includes(current) && status !== current)
       throw new DomainError(

@@ -39,7 +39,7 @@ export default async function ResultsAdmin() {
               </div>
               {event && isLockedCatalogueEvent(event) ? (
                 <span className="text-sm font-semibold text-slate-600">
-                  {isRetiredEvent(event) ? "Archived · read only" : "Fixed research results · read only"}
+                  {isRetiredEvent(event) ? "Closed · read only" : "Fixed research results · read only"}
                 </span>
               ) : race.resultsPublishedAt ? (
                 <span className="text-sm font-semibold text-emerald-800">

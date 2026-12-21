@@ -11,6 +11,7 @@ type Event = {
     office: string;
     effectiveStatus: string;
     hasVoted: boolean;
+    isDemo?: boolean;
     endsAt: Date | string;
   }[];
 };
@@ -33,10 +34,12 @@ export function VoterRaces({ events, demoVoter = false }: { events: Event[]; dem
                   <p className="eyebrow">{officeLabels[race.office]}</p>
                   <h3 className="mt-2 font-semibold">{race.title}</h3>
                   <p className="mt-2 text-xs text-slate-600">
-                    Closes {formatElectionTime(race.endsAt)}
+                    {race.effectiveStatus === "completed" ? "Voting closed" : `Closes ${formatElectionTime(race.endsAt)}`}
                   </p>
                 </div>
-                {race.hasVoted ? (
+                {race.effectiveStatus === "completed" && demoVoter && race.isDemo ? (
+                  <Link className="portal-button" href={"/voter/practice/" + race.id}>Simulate voting</Link>
+                ) : race.hasVoted ? (
                   <Link
                     href="/voter/participation"
                     className="text-sm font-semibold text-emerald-800"
@@ -49,10 +52,6 @@ export function VoterRaces({ events, demoVoter = false }: { events: Event[]; dem
                     href={"/voter/elections/" + race.id}
                   >
                     View ballot
-                  </Link>
-                ) : race.effectiveStatus === "completed" && demoVoter ? (
-                  <Link className="portal-button" href={"/voter/practice/" + race.id}>
-                    Replay this election
                   </Link>
                 ) : (
                   <Status value={race.effectiveStatus} />

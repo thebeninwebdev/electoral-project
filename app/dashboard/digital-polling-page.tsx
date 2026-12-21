@@ -21,7 +21,7 @@ export default async function DigitalPollingPage() {
       <div className="hub-intro">
         <p className="hub-intro__kicker">Digital polling station</p>
         <h1>Your elections</h1>
-        <p>Vote in an open election or replay a completed election without changing its published results.</p>
+        <p>Choose an election to vote or simulate voting. Practice ballots never change the original results.</p>
         <span>{jurisdiction}</span>
       </div>
       <ElectionHub races={races} demoVoter={data.voter.isDemo === true} />

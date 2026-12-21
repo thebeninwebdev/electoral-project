@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
-import { isResearchEvent } from "@/lib/elections/catalogue";
+import { isDemoCatalogueEvent, isLegacyDemoEvent } from "@/lib/elections/catalogue";
 import { AnimatedCount } from "./animated-count";
 import { useLiveResults, type ResultEvent } from "./use-live-results";
 export function LiveResults({
@@ -10,13 +10,13 @@ export function LiveResults({
   activeOnly = false,
   eventId,
   demoOnly = false,
-  researchOnly = false,
+  catalogueOnly = false,
 }: {
   initialEvents: ResultEvent[] | null;
   activeOnly?: boolean;
   eventId?: string;
   demoOnly?: boolean;
-  researchOnly?: boolean;
+  catalogueOnly?: boolean;
 }) {
   const { events, updated, failed, connected } = useLiveResults(initialEvents);
   const [filter, setFilter] = useState(initialEvents?.[0]?.id ?? "");
@@ -24,7 +24,7 @@ export function LiveResults({
     (e) =>
       (!eventId || e.id === eventId) &&
       (!demoOnly || e.isDemo) &&
-      (!researchOnly || isResearchEvent(e)) &&
+      (!catalogueOnly || isDemoCatalogueEvent(e)) &&
       (!activeOnly || e.effectiveStatus === "ongoing"),
   );
   const shown = available.filter((e) => !filter || e.id === filter);
@@ -39,7 +39,7 @@ export function LiveResults({
           }
         >
           {!showLive
-            ? "Archived fictional results · Replay votes are isolated and never change these figures."
+            ? "Voting closed · Practice ballots are isolated and never change these figures."
             : failed
               ? "Updates temporarily unavailable. Showing the last available counts; retrying automatically."
               : connected
@@ -92,7 +92,7 @@ export function LiveResults({
             )}
             {event.isDemo && (
               <p className="mb-4 text-sm text-amber-800">
-                Demonstration election
+                {isLegacyDemoEvent(event) ? "Original demo election · recorded test counts" : "Demonstration election"}
               </p>
             )}
             <div className="grid gap-5 lg:grid-cols-2">
@@ -114,7 +114,7 @@ export function LiveResults({
                   </div>
                   {race.turnout === null ? (
                     <p className="mt-5 text-sm text-slate-600">
-                      Counts will appear when voting opens.
+                      {race.effectiveStatus === "completed" ? "No original result is available for this race." : "Counts will appear when voting opens."}
                     </p>
                   ) : (
                     <>

@@ -53,7 +53,7 @@ export default async function AdminPage() {
           </div>
         ))}
       </div>
-      <p className="mt-3 text-sm text-slate-600">{events.filter(isRetiredEvent).length} archived test events (read only).</p>
+      <p className="mt-3 text-sm text-slate-600">{events.filter(isRetiredEvent).length} closed demo events (replay only).</p>
       <div className="my-6 grid gap-5 md:grid-cols-2">
         <section className="portal-panel">
           <h2 className="text-xl font-semibold">Electoral register</h2>

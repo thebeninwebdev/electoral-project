@@ -42,7 +42,12 @@ async function main() {
       }
       return { eventId, raceId, candidateIds };
     }
-    const legacy = await addEvent(RETIRED_EVENT_SLUGS[0]);
+    const originals = await Promise.all(RETIRED_EVENT_SLUGS.map(addEvent));
+    const legacy = originals[0];
+    await db.collection("election_events").updateOne({ _id: legacy.eventId }, { $set: { isPublished: false, status: "completed" } });
+    const hidden = await addEvent("verification-unpublished");
+    await db.collection("election_events").updateOne({ _id: hidden.eventId }, { $set: { isPublished: false } });
+    await db.collection("anonymous_ballots").insertOne({ raceId: legacy.raceId, candidateId: legacy.candidateIds[0], receipt: randomUUID(), submittedAt: start, expiresAt: end });
     const research = await addEvent(RESEARCH_NAMESPACE + "-presidential");
     const incomplete = await addEvent(RESEARCH_NAMESPACE + "-incomplete-verification");
     const normal = await addEvent("verification-new-election");
@@ -74,27 +79,61 @@ async function main() {
     assert.equal(issued.status, 200);
     assert.ok(issued.cookie.includes("electoral_simulation="));
     const cookie = issued.cookie;
+    for (const path of ["/", "/elections", "/dashboard"]) {
+      const page = await fetch(origin + path, { headers: { cookie }, redirect: "manual" });
+      assert.equal(page.status, 200, path);
+      const html = await page.text();
+      assert.ok(html.includes("Voting closed"), path + " must display closed status");
+      assert.ok(html.includes("Simulate voting"), path + " must offer a practice action");
+      for (const slug of RETIRED_EVENT_SLUGS) assert.ok(html.includes(slug), path + " must display " + slug);
+    }
     const dashboard = await request("/api/voter/eligible-races", "GET", undefined, cookie);
     assert.equal(dashboard.status, 200);
     const listed = dashboard.data.events.flatMap((event: { races: Array<{ id: string; effectiveStatus: string; endsAt: string }> }) => event.races);
-    assert.equal(listed.some((race: { id: string }) => race.id === String(legacy.raceId)), false);
+    for (const original of originals) {
+      assert.equal(listed.find((race: { id: string }) => race.id === String(original.raceId)).effectiveStatus, "completed");
+      const detail = await request("/api/elections/" + original.eventId);
+      assert.equal(detail.status, 200);
+      assert.equal(detail.data.event.effectiveStatus, "completed");
+    }
+    assert.equal(listed.some((race: { id: string }) => race.id === String(hidden.raceId)), false);
+    assert.equal((await request("/api/elections/" + hidden.eventId)).status, 404);
+    const completed = await request("/api/elections?status=completed");
+    assert.equal(completed.status, 200);
+    for (const original of originals) assert.ok(completed.data.events.some((event: { id: string }) => event.id === String(original.eventId)));
+    const open = await request("/api/elections?status=ongoing");
+    for (const original of originals) assert.ok(!open.data.events.some((event: { id: string }) => event.id === String(original.eventId)));
     const historical = listed.find((race: { id: string }) => race.id === String(research.raceId));
     assert.equal(historical.effectiveStatus, "completed");
     assert.equal(historical.endsAt, new Date(RESEARCH_END).toISOString());
     assert.equal(listed.find((race: { id: string }) => race.id === String(normal.raceId)).effectiveStatus, "ongoing");
-    assert.equal((await request("/api/elections/" + legacy.eventId)).status, 404);
-    assert.equal((await request("/api/races/" + legacy.raceId + "/results")).status, 404);
+    const legacyBefore = await request("/api/races/" + legacy.raceId + "/results");
+    assert.equal(legacyBefore.status, 200);
+    assert.equal(legacyBefore.data.resultState, "provisional");
+    assert.equal(legacyBefore.data.turnout, 1);
     const before = await request("/api/races/" + research.raceId + "/results");
     assert.equal(before.data.resultState, "published");
     assert.equal(before.data.resultSource, "fictional_fixture");
     assert.equal(before.data.turnout, 600);
     const missing = await request("/api/races/" + incomplete.raceId + "/results");
     assert.equal(missing.data.restricted, true);
-    for (const entry of [legacy, research]) {
+    for (const entry of [...originals, research]) {
       assert.equal((await request("/api/voter/races/" + entry.raceId + "/vote", "POST", { candidateId: String(entry.candidateIds[0]) }, cookie)).status, 403);
     }
     const startReplay = (raceId: ObjectId, sessionCookie = cookie) => request("/api/practice/sessions", "POST", { raceId: String(raceId), idempotencyKey: randomUUID() }, sessionCookie);
-    assert.equal((await startReplay(legacy.raceId)).status, 403);
+    for (const original of originals) {
+      const simulation = await startReplay(original.raceId);
+      assert.equal(simulation.status, 200);
+      const path = "/api/practice/sessions/" + simulation.data.sessionId;
+      const ballot = { candidateId: String(original.candidateIds[1]) };
+      assert.equal((await request(path + "/vote", "POST", ballot, cookie)).status, 200);
+      assert.equal((await request(path + "/vote", "POST", ballot, cookie)).status, 409);
+      assert.equal((await request(path, "GET", undefined, cookie)).data.total, 1);
+    }
+    const repeat = await startReplay(legacy.raceId);
+    assert.equal(repeat.status, 200);
+    assert.equal((await request("/api/practice/sessions/" + repeat.data.sessionId, "GET", undefined, cookie)).data.total, 0);
+    assert.deepEqual((await request("/api/races/" + legacy.raceId + "/results")).data, legacyBefore.data);
     const replay = await startReplay(research.raceId);
     assert.equal(replay.status, 200);
     const replayPath = "/api/practice/sessions/" + replay.data.sessionId;
@@ -106,15 +145,16 @@ async function main() {
     assert.equal((await startReplay(research.raceId)).status, 200);
     const after = await request("/api/races/" + research.raceId + "/results");
     assert.deepEqual(after.data, before.data);
-    assert.equal(await db.collection("anonymous_ballots").countDocuments(), 1);
-    assert.equal(await db.collection("practice_ballots").countDocuments(), 1);
+    assert.equal(await db.collection("anonymous_ballots").countDocuments(), 2);
+    assert.equal(await db.collection("practice_ballots").countDocuments(), originals.length + 1);
     const aggregate = await request("/api/elections/results");
     assert.equal(aggregate.status, 200);
-    assert.equal(aggregate.data.events.some((event: { id: string }) => event.id === String(legacy.eventId)), false);
+    for (const original of originals) assert.equal(aggregate.data.events.find((event: { id: string }) => event.id === String(original.eventId)).effectiveStatus, "completed");
+    assert.equal(aggregate.data.events.find((event: { id: string }) => event.id === String(legacy.eventId)).races[0].turnout, 1);
     const aggregatedResearch = aggregate.data.events.find((event: { id: string }) => event.id === String(research.eventId)).races[0];
     assert.equal(aggregatedResearch.turnout, 600);
     assert.equal(aggregatedResearch.resultSource, "fictional_fixture");
-    console.log("PASS: retired IDs hidden and blocked; historical live writes blocked; isolated replays and immutable research totals; normal lifecycle preserved.");
+    console.log("PASS: six original demo events visible and closed; live votes blocked; repeatable isolated practice ballots; original and research counts unchanged; ordinary lifecycle preserved.");
   } finally {
     server?.kill();
     if (databaseName.startsWith("electoral_verify_catalogue_")) await db.dropDatabase();

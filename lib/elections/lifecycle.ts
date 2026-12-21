@@ -1,4 +1,4 @@
-import { isRetiredEvent, isResearchEvent } from "./catalogue";
+import { isLegacyDemoEvent, isRetiredEvent, isResearchEvent } from "./catalogue";
 
 type Window = {
   status: string;
@@ -7,6 +7,7 @@ type Window = {
 };
 type EventWindow = {
   slug?: string;
+  isDemo?: boolean;
   status: string;
   startTime: Date | string;
   endTime: Date | string;
@@ -31,12 +32,15 @@ export function effectiveStatus(
   return "ongoing";
 }
 export function eventStatus(event: EventWindow, now = new Date()) {
-  if (isRetiredEvent(event)) return "cancelled";
+  if (isRetiredEvent(event)) return isLegacyDemoEvent(event) ? "completed" : "cancelled";
   if (isResearchEvent(event)) return "completed";
   return effectiveStatus(event.status, event.startTime, event.endTime, now);
 }
 export function raceStatus(race: Window, event: EventWindow, now = new Date()) {
-  if (isRetiredEvent(event)) return "cancelled";
+  if (isRetiredEvent(event)) {
+    if (!isLegacyDemoEvent(event)) return "cancelled";
+    return ["draft", "cancelled"].includes(race.status) ? race.status : "completed";
+  }
   const parent = eventStatus(event, now);
   if (!event.isPublished || parent === "draft") return "draft";
   if (parent === "cancelled") return "cancelled";

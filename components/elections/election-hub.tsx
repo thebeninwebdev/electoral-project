@@ -69,12 +69,12 @@ export function ElectionHub({ races, demoVoter }: { races: HubRace[]; demoVoter:
             ? `Voting closes ${formatElectionTime(race.endsAt)}`
             : race.effectiveStatus === "scheduled"
               ? `Voting opens ${formatElectionTime(race.startsAt)}`
-              : `Voting ended ${formatElectionTime(race.endsAt)}`;
+              : race.effectiveStatus === "completed" ? "Available for practice" : "Voting unavailable";
           return (
             <article key={race.id} className={`election-card election-card--${action.kind}`}>
               <div className="election-card__art"><ElectionArtwork office={race.office} /></div>
               <div className="election-card__body">
-                <div className="election-card__status"><span aria-hidden="true" />{action.kind === "replay" ? "Voting closed" : action.label}</div>
+                <div className="election-card__status"><span aria-hidden="true" />{race.effectiveStatus === "completed" ? "Voting closed" : action.label}</div>
                 <p className="election-card__office">{officeLabels[race.office] || race.office}</p>
                 <h3>{race.title}</h3>
                 <p className="election-card__scope">{jurisdiction} · {race.candidateCount} candidate{race.candidateCount === 1 ? "" : "s"}</p>
@@ -99,10 +99,10 @@ export function ElectionHub({ races, demoVoter }: { races: HubRace[]; demoVoter:
   return (
     <>
       {error && <p role="alert" className="hub-alert">{error}</p>}
-      {section(grouped.open.length ? "Open for you" : "Election replays", grouped.open.length ? grouped.open : grouped.replay, grouped.open.length ? undefined : "Practice the complete voting process using a completed fictional election.")}
-      {grouped.open.length > 0 && section("Completed elections", grouped.replay, "Replay a fictional election without changing its published result.")}
+      {section("Open for you", grouped.open)}
+      {section("Closed elections", grouped.replay, "Choose an election to simulate voting. Your practice ballot will not change its original results.")}
       {section("Other elections", grouped.later)}
-      {!races.length && <div className="hub-empty"><h2>No eligible elections</h2><p>No published research election matches your simulation jurisdiction. The historical catalogue may not have been imported yet.</p></div>}
+      {!races.length && <div className="hub-empty"><h2>No eligible elections</h2><p>No available election matches your simulation jurisdiction.</p></div>}
     </>
   );
 }
