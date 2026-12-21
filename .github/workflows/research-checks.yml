@@ -44,5 +44,8 @@ jobs:
         run: npm run build
       - name: Verify one-time import into an existing disposable demo database
         run: npm run verify:research-import
-      - name: Verify catalogue API and replay isolation in disposable MongoDB
+      - name: Verify catalogue API, replay isolation and duplicate-vote UI in disposable MongoDB
+        env:
+          VERIFY_DUPLICATE_VOTE_UI: "1"
+          CHROME_PATH: google-chrome
         run: npm run verify:catalogue-api

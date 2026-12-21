@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BallotCandidate } from "./ballot-form";
 import { BallotCeremony } from "./ballot-ceremony";
+import { DuplicateVoteAction } from "./duplicate-vote-action";
 
 export type PublishedResult = {
   available: boolean;
@@ -86,6 +87,9 @@ export function DigitalBallotForm({
   practiceMode = false,
   publishedResult,
   onReplayAgain,
+  initiallyRecorded = false,
+  replayStarting = false,
+  replayError,
 }: {
   raceId: string;
   raceTitle: string;
@@ -96,9 +100,13 @@ export function DigitalBallotForm({
   practiceMode?: boolean;
   publishedResult?: PublishedResult;
   onReplayAgain?: () => void;
+  initiallyRecorded?: boolean;
+  replayStarting?: boolean;
+  replayError?: string;
 }) {
   const [candidateId, setCandidateId] = useState("");
-  const [step, setStep] = useState<"selecting" | "reviewing" | "submitting" | "checking" | "revealing" | "success">("selecting");
+  const [step, setStep] = useState<"selecting" | "reviewing" | "submitting" | "checking" | "revealing" | "success">(initiallyRecorded ? "success" : "selecting");
+  const [duplicateBlocked, setDuplicateBlocked] = useState(false);
   const [details, setDetails] = useState<BallotCandidate | null>(null);
   const [error, setError] = useState("");
   const infoButton = useRef<HTMLButtonElement>(null);
@@ -123,6 +131,7 @@ export function DigitalBallotForm({
       if (!response.ok) {
         if (response.status === 409 && /already voted/i.test(body.message || "")) {
           setCandidateId("");
+          setDuplicateBlocked(true);
           setStep("success");
           return;
         }
@@ -155,21 +164,23 @@ export function DigitalBallotForm({
     }
   }
 
-  if (!candidates.length) return <div className="ballot-empty"><h2>No candidates available</h2><p>This ballot cannot open until candidates are configured.</p><Link href="/dashboard">Return to elections</Link></div>;
+  if (!candidates.length && step !== "success") return <div className="ballot-empty"><h2>No candidates available</h2><p>This ballot cannot open until candidates are configured.</p><Link href="/dashboard">Return to elections</Link></div>;
 
   if (step === "revealing") return <BallotCeremony practiceMode={practiceMode} onComplete={finishCeremony} />;
 
   if (step === "success") return (
-    <section className="vote-success" aria-live="polite">
+    <section className="vote-success">
       <div className="success-mark" aria-hidden="true">✓</div>
       <p className="section-kicker">Ballot accepted</p>
       <h1 ref={heading} tabIndex={-1}>{practiceMode ? "Your practice vote has been recorded." : "Your vote has been recorded."}</h1>
       <p>{practiceMode ? "You have completed this election replay. The published results remain unchanged." : "Thank you for participating in this election."}</p>
+      <DuplicateVoteAction statusEndpoint={statusEndpoint} practiceMode={practiceMode} initiallyBlocked={duplicateBlocked} disabled={replayStarting} />
       <div className="success-actions">
         {practiceMode && publishedResult?.available && <a className="primary-action" href="#published-result-title">View election results</a>}
         <Link className={practiceMode ? "secondary-action" : "primary-action"} href="/dashboard">Return to elections</Link>
-        {practiceMode && onReplayAgain && <button className="text-action" onClick={onReplayAgain}>Replay again</button>}
+        {practiceMode && onReplayAgain && <button type="button" className="text-action" onClick={onReplayAgain} disabled={replayStarting}>{replayStarting ? "Starting…" : "Start a new simulation"}</button>}
       </div>
+      {replayError && <p className="ballot-error" role="alert">{replayError}</p>}
       {practiceMode && publishedResult && <ElectionResults result={publishedResult} />}
     </section>
   );

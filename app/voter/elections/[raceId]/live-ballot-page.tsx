@@ -10,13 +10,13 @@ export default async function LiveBallotPage({ params }: { params: Promise<{ rac
   const result = await getRaceForVoter(raceId);
   if (!result.context) redirect("/voter-card");
   const jurisdiction = result.race ? result.race.localGovernmentArea || result.race.areaCouncil || result.race.state || "Federal Republic of Nigeria" : "";
-  if (!result.race || !result.eligible || result.hasVoted || result.race.effectiveStatus !== "ongoing") {
+  if (!result.race || !result.eligible || (!result.hasVoted && result.race.effectiveStatus !== "ongoing")) {
     const title = !result.race ? "Election unavailable" : result.hasVoted ? "Your vote is already recorded" : !result.eligible ? "This election is not available to you" : "Voting is not open";
     return <VotingShell title={result.race?.title || "Election"} jurisdiction={jurisdiction}><section className="workspace-unavailable"><p className="section-kicker">Ballot unavailable</p><h1>{title}</h1><p>The election server checks eligibility and voting status before opening a ballot.</p><Link className="primary-action" href="/dashboard">Return to elections</Link>{result.hasVoted && <Link href="/voter/participation">View participation record</Link>}</section></VotingShell>;
   }
   return (
     <VotingShell title={result.race.title} jurisdiction={jurisdiction}>
-      <DigitalBallotForm raceId={raceId} raceTitle={result.race.title} jurisdiction={jurisdiction} candidates={result.candidates as BallotCandidate[]} statusEndpoint={`/api/voter/races/${raceId}/status`} />
+      <DigitalBallotForm raceId={raceId} raceTitle={result.race.title} jurisdiction={jurisdiction} candidates={result.candidates as BallotCandidate[]} initiallyRecorded={result.hasVoted} statusEndpoint={`/api/voter/races/${raceId}/status`} />
     </VotingShell>
   );
 }

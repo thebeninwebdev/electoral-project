@@ -38,7 +38,6 @@ export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publ
       return () => { active = false; };
     }
     // Restoring an external session is the synchronization this effect owns.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(stored).then((valid) => {
       if (!active) return;
       if (!valid) sessionStorage.removeItem(key);
@@ -71,17 +70,6 @@ export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publ
 
   if (loading) return <div className="workspace-loading" role="status">Preparing your ballot…</div>;
 
-  if (completed) return (
-    <section className="vote-success compact-success">
-      <div className="success-mark" aria-hidden="true">✓</div>
-      <p className="section-kicker">Replay complete</p>
-      <h1>Your practice vote has been recorded.</h1>
-      <p>This replay is complete. The published results remain unchanged.</p>
-      <div className="success-actions"><button className="primary-action" onClick={() => void begin()} disabled={starting}>{starting ? "Starting…" : "Replay again"}</button><Link className="secondary-action" href="/dashboard">Return to elections</Link></div>
-      {publishedResult.available && <div className="published-result-link"><Link href="/results">View the published fictional result</Link><span>{publishedResult.total.toLocaleString("en-NG")} sample votes</span></div>}
-    </section>
-  );
-
   if (!sessionId) return (
     <section className="replay-start">
       <p className="section-kicker">Election replay</p>
@@ -94,6 +82,7 @@ export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publ
   );
 
   return <DigitalBallotForm
+    key={sessionId}
     raceId={raceId}
     raceTitle={title}
     jurisdiction={jurisdiction}
@@ -102,6 +91,9 @@ export function ReplayWorkflowV2({ raceId, title, jurisdiction, candidates, publ
     statusEndpoint={`/api/practice/sessions/${sessionId}`}
     practiceMode
     publishedResult={publishedResult}
+    initiallyRecorded={completed}
+    replayStarting={starting}
+    replayError={message}
     onReplayAgain={() => void begin()}
   />;
 }

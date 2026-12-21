@@ -7,12 +7,14 @@ const baseUrl = process.env.DEMO_URL || "http://localhost:3000";
 const browserPath = process.env.CHROME_PATH || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const profile = ".qa/digital-polling-edge";
 const screenshots = ".qa/screenshots";
+const duplicateOnly = process.argv.includes("--duplicate-only");
 mkdirSync(screenshots, { recursive: true });
 rmSync(profile, { recursive: true, force: true });
 
 const browser = spawn(browserPath, [
   "--headless",
   "--disable-gpu",
+  ...(process.env.GITHUB_ACTIONS === "true" ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
   "--no-first-run",
   "--remote-debugging-port=9333",
   `--user-data-dir=${profile}`,
@@ -96,6 +98,7 @@ async function waitFor(expression, timeout = 20000) {
 try {
   await cdp.send("Page.enable");
   await cdp.send("Runtime.enable");
+  if (duplicateOnly) await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await viewport(1280);
   await navigate("/voter-card");
   const issued = await cdp.evaluate(`fetch('/api/demo/voter-card', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({state:'Edo', lga:'Oredo'}) }).then(async r => ({ok:r.ok, body:await r.json()}))`);
@@ -121,11 +124,13 @@ try {
   await cdp.evaluate("document.querySelector('input[type=radio]').click()");
   await delay(300);
   await screenshot("candidate-selected");
-  await clickText("button", "Candidate information");
-  await delay(350);
-  assert.equal(await cdp.evaluate("document.querySelector('[role=dialog]')?.getAttribute('aria-modal')"), "true");
-  await screenshot("candidate-information");
-  await cdp.evaluate("document.querySelector('.sheet-close').click()");
+  if (!duplicateOnly) {
+    await clickText("button", "Candidate information");
+    await delay(350);
+    assert.equal(await cdp.evaluate("document.querySelector('[role=dialog]')?.getAttribute('aria-modal')"), "true");
+    await screenshot("candidate-information");
+    await cdp.evaluate("document.querySelector('.sheet-close').click()");
+  }
   await clickText("button", "Review ballot");
   await delay(450);
   await screenshot("ballot-review");
@@ -147,11 +152,29 @@ try {
   assert.equal((await cdp.evaluate("document.querySelector('h1')?.textContent"))?.includes("practice vote has been recorded"), true);
   await screenshot("vote-confirmation");
 
+  const sessionExpression = "sessionStorage.getItem('electoral-project:replay:' + location.pathname.split('/').at(-1))";
+  const recordedSession = await cdp.evaluate(sessionExpression);
+  assert.ok(recordedSession);
+  await clickText("button", "Try voting again");
+  await waitFor("document.querySelector('.duplicate-vote-feedback')?.textContent.includes('You cannot vote multiple times')");
+  assert.equal(await cdp.evaluate(sessionExpression), recordedSession);
+  assert.equal(await cdp.evaluate(`fetch('/api/practice/sessions/' + ${JSON.stringify(recordedSession)}).then(r => r.json()).then(d => d.total)`), 1);
+  await screenshot("duplicate-vote-prevented");
+
   await viewport(390, 844);
-  await navigate("/dashboard", 500);
-  await waitFor("document.querySelector('h1')?.textContent === 'Your elections'");
-  await clickText("button", "Simulate voting");
+  const replayLocation = await cdp.evaluate("location.pathname");
+  await navigate(replayLocation, 500);
+  await waitFor("document.querySelector('h1')?.textContent?.includes('practice vote has been recorded')");
+  await clickText("button", "Try voting again");
+  await waitFor("document.querySelector('.duplicate-vote-feedback')?.textContent.includes('You cannot vote multiple times')");
+  assert.equal(await cdp.evaluate(sessionExpression), recordedSession);
+  await assertNoOverflow();
+  await screenshot("duplicate-vote-prevented-mobile");
+  await clickText("button", "Start a new simulation");
   await waitFor("document.querySelectorAll('input[type=radio]').length > 0", 30000);
+  const newSession = await cdp.evaluate(sessionExpression);
+  assert.ok(newSession && newSession !== recordedSession, "A fresh simulation must use a distinct ballot session.");
+  assert.equal(await cdp.evaluate(`fetch('/api/practice/sessions/' + ${JSON.stringify(newSession)}).then(r => r.json()).then(d => d.total)`), 0);
   await assertNoOverflow();
   await screenshot("candidate-ballot-mobile");
 
