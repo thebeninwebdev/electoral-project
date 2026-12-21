@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { BallotCandidate } from "./ballot-form";
+import { BallotCeremony } from "./ballot-ceremony";
 
 export type PublishedResult = {
   available: boolean;
@@ -49,23 +50,6 @@ function CandidateSheet({ candidate, onClose, returnFocus }: { candidate: Ballot
         {candidate.manifesto && <div><h3>Manifesto</h3><p>{candidate.manifesto}</p></div>}
         {!candidate.biography && !candidate.manifesto && <p className="muted-copy">No additional candidate information is available.</p>}
       </section>
-    </div>
-  );
-}
-
-function BallotDrop({ practiceMode }: { practiceMode: boolean }) {
-  return (
-    <div className="ballot-ceremony" aria-hidden="true">
-      <div className="ceremony-glow" />
-      <div className="folding-ballot">
-        <span className="folding-ballot__label">{practiceMode ? "PRACTICE" : "BALLOT"}</span>
-        <span className="folding-ballot__fold" />
-      </div>
-      <div className="ballot-box">
-        <div className="ballot-box__top"><span /></div>
-        <div className="ballot-box__front"><span className="ballot-box__seal">NEP</span></div>
-      </div>
-      <svg className="ceremony-check" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" /><path d="m18 33 9 9 20-22" /></svg>
     </div>
   );
 }
@@ -121,12 +105,7 @@ export function DigitalBallotForm({
   const heading = useRef<HTMLHeadingElement>(null);
   const selected = candidates.find((candidate) => candidate.id === candidateId);
 
-  useEffect(() => {
-    if (step !== "revealing") return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => setStep("success"), reduce ? 0 : 2400);
-    return () => window.clearTimeout(timer);
-  }, [step]);
+  const finishCeremony = useCallback(() => setStep("success"), []);
 
   useEffect(() => { if (step === "reviewing" || step === "success") heading.current?.focus(); }, [step]);
 
@@ -166,7 +145,7 @@ export function DigitalBallotForm({
       const body = await response.json();
       if (response.ok && (body.recorded || body.total > 0)) {
         setCandidateId("");
-        setStep("revealing");
+        setStep("success");
       } else {
         setError("No recorded ballot was found. You can return to review and try again.");
         setStep("reviewing");
@@ -178,7 +157,7 @@ export function DigitalBallotForm({
 
   if (!candidates.length) return <div className="ballot-empty"><h2>No candidates available</h2><p>This ballot cannot open until candidates are configured.</p><Link href="/dashboard">Return to elections</Link></div>;
 
-  if (step === "revealing") return <section className="ceremony-screen" aria-live="polite"><p className="sr-only">Your ballot was accepted. Preparing confirmation.</p><BallotDrop practiceMode={practiceMode} /></section>;
+  if (step === "revealing") return <BallotCeremony practiceMode={practiceMode} onComplete={finishCeremony} />;
 
   if (step === "success") return (
     <section className="vote-success" aria-live="polite">
