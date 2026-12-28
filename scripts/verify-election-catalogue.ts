@@ -69,6 +69,15 @@ test("normal manually created elections retain temporal lifecycle and result rul
   assert.equal(resultState({ ...reopened, resultsPublishedAt: now }, normal, endsAt), "published");
 });
 
+test("an administrator cannot mark the previous quarter-hour tally final", () => {
+  const closed = { ...event, status: "completed" };
+  const published = { ...reopened, resultsPublishedAt: "2026-12-28T11:08:00Z" };
+  const now = new Date("2026-12-28T11:09:00Z");
+  const next = new Date("2026-12-28T11:15:00Z");
+  assert.equal(resultState(published, closed, now, new Date("2026-12-28T11:00:00Z")), "provisional");
+  assert.equal(resultState(published, closed, next, next), "published");
+});
+
 test("research tally validation rejects missing, duplicate, foreign and invalid rows", () => {
   const candidates = ["a", "b", "c"].map((_id) => ({ _id }));
   const tallies = candidates.map((candidate, index) => ({ candidateId: candidate._id, votes: index * 100 }));

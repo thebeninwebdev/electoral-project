@@ -64,10 +64,12 @@ export function resultState(
  race: Window & { resultsPublishedAt?: Date | string | null },
  event: EventWindow,
  now = new Date(),
+ publicationCutoff = now,
 ): "live" | "provisional" | "published" | "unavailable" {
  const status = raceStatus(race, event, now);
  if (status === "ongoing") return "live";
  if (status !== "completed") return "unavailable";
- return race.resultsPublishedAt && canPublishResults(race, event, now)
+ // Do not label an older snapshot final if publication occurred during this interval.
+ return race.resultsPublishedAt && new Date(race.resultsPublishedAt) <= publicationCutoff && canPublishResults(race, event, now)
    ? "published" : "provisional";
 }

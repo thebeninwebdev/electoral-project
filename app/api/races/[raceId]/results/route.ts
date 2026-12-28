@@ -8,5 +8,5 @@ export async function GET(
   const results = await getRaceResults((await params).raceId);
   if (!results)
     return NextResponse.json({ message: "Race not found." }, { status: 404 });
-  return NextResponse.json(results);
+  return NextResponse.json(results, { headers: { "Cache-Control": "no-store" } });
 }

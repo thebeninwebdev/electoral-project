@@ -30,7 +30,7 @@ export default async function SecurityPage() {
             ],
             [
               "Controlled publication",
-              "Anyone can view aggregate candidate counts during voting. Live counts are provisional; final publication requires closed voting and administrator review. Individual ballot records are not exposed.",
+              "Public totals update every 15 minutes. This makes it harder to link a vote to a person, but a single vote in a quiet period can still reveal a choice. Results remain provisional until voting closes and an administrator publishes them.",
             ],
             [
               "Administrative audit trail",

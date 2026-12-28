@@ -19,15 +19,15 @@ The 2026 Western Delta University project uses authenticated, database-backed el
 
 On Windows PowerShell with script restrictions, use `npm.cmd` and `npx.cmd`.
 
-## Realtime public counts
+## Public vote counts
 
-Run `npm run dev` for development or `npm run build` followed by `npm start` for production. Restart an older running dev server after this change. These commands use `server.mjs`, which serves Next.js and the same-origin `/ws/results` WebSocket on one port. Set `PORT` if needed and keep `BETTER_AUTH_URL` equal to the public browser origin.
+The server records votes immediately. The homepage and election pages show a shared tally for each race at 00, 15, 30 and 45 minutes past the hour. A vote submitted at 10:07 WAT first appears in the 10:15 totals. A ballot submitted exactly at 10:15 belongs to the next interval. Fixed research results and private practice sessions stay separate.
 
-MongoDB change streams watch committed ballot and election configuration changes. Atlas/replica-set MongoDB supports this; standalone MongoDB uses the 30-second HTTP recovery refresh. The database account needs change-stream/read privileges for this database. The socket sends only batched invalidation notices; clients fetch the public aggregate endpoint, never ballot documents. Reconnection fetches a full snapshot to recover missed changes. Counts animate over 750ms and respect reduced-motion preferences.
+On the first read in each interval, the server stores per-candidate counts in `public_result_snapshots`. The database user needs permission to read, write and create a TTL index on this collection. MongoDB can remove each snapshot at the following quarter hour. Multiple server instances use the same snapshot, even if a temporary ballot expires. The public API reports the cutoff time. The browser fetches the next update over HTTP and catches up when a hidden tab becomes visible. The server no longer watches ballot changes or sends vote notifications.
 
-Deploy as a persistent Node.js service with WebSocket upgrade forwarding for `/ws/results` and HTTPS/WSS at the reverse proxy. The custom server is not a static export or a standalone Next.js output deployment. Each server instance watches the database independently. Slow sockets are disconnected and idle connections are checked with ping/pong.
+Batching reduces timing clues. When a single ballot changes a tally and an observer knows who voted, they may still infer that person's choice.
 
-References: [Next.js custom servers](https://nextjs.org/docs/app/guides/custom-server), [MongoDB change streams](https://www.mongodb.com/docs/manual/changeStreams/), [ws server integration](https://github.com/websockets/ws#external-https-server).
+Run `npm run dev` for development or `npm run build` followed by `npm start` for production. Set `PORT` if needed and keep `BETTER_AUTH_URL` equal to the public browser origin.
 
 ## Demonstrate the system
 

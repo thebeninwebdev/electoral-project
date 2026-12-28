@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LiveResults } from "@/components/elections/live-results";
 import { notFound } from "next/navigation";
 import { PublicHeader, Footer, Status } from "@/components/portal";
+import { resultCutoff } from "@/lib/elections/result-window";
 import { getStoredElectionResults } from "@/lib/elections/service";
 import { isLegacyDemoEvent } from "@/lib/elections/catalogue";
 import { formatElectionTime } from "@/lib/elections/format";
@@ -11,8 +12,9 @@ export default async function ElectionPage({
 }: {
   params: Promise<{ eventId: string }>;
 }) {
+  const cutoff = resultCutoff();
   const { eventId } = await params;
-  const event = (await getStoredElectionResults()).find(
+  const event = (await getStoredElectionResults(cutoff)).find(
     (e) => e.id === eventId,
   );
   if (!event) notFound();
@@ -53,7 +55,7 @@ export default async function ElectionPage({
         </div>}
         {event.isDemo && event.effectiveStatus === "completed" && <Link href="/dashboard" className="portal-button mb-8 inline-flex">Simulate voting</Link>}
         <h2 className="mb-5 text-2xl font-semibold">Electoral races</h2>
-        <LiveResults initialEvents={[event]} eventId={eventId} />
+        <LiveResults initialCutoff={cutoff.toISOString()} initialEvents={[event]} eventId={eventId} />
       </main>
       <Footer />
     </>

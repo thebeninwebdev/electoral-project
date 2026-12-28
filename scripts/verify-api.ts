@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { loadEnvConfig } from "@next/env";
-import { MongoClient } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
+import { resultCutoff } from "../lib/elections/result-window";
 import { betterAuth } from "better-auth/minimal";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { admin } from "better-auth/plugins";
@@ -260,10 +261,20 @@ async function main() {
       200,
       "Distinct races in one event must be allowed.",
     );
-    const hidden = await request("/api/races/" + race1 + "/results");
+    const recorded = await db.collection("anonymous_ballots").findOne({ raceId: new ObjectId(race1) });
+    assert.ok(recorded);
+    const publicCount = async () => {
+      const cutoff = resultCutoff();
+      const response = await request("/api/races/" + race1 + "/results");
+      if (+cutoff === +resultCutoff()) {
+        const expected = recorded.submittedAt < cutoff ? 1 : 0;
+        assert.equal(response.data.turnout, expected);
+        assert.equal(response.data.candidates[0].votes, expected);
+      }
+      return response;
+    };
+    const hidden = await publicCount();
     assert.equal(hidden.data.resultState, "live");
-    assert.equal(hidden.data.turnout, 1);
-    assert.equal(hidden.data.candidates[0].votes, 1);
     assert.equal(
       (
         await request(
@@ -302,9 +313,7 @@ async function main() {
       ).status,
       200,
     );
-    const published = await request("/api/races/" + race1 + "/results");
-    assert.equal(published.data.turnout, 1);
-    assert.equal(published.data.candidates[0].votes, 1);
+    await publicCount();
     assert.equal(
       (
         await request(

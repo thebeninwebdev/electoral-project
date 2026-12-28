@@ -1,11 +1,13 @@
 import { PublicHeader, Footer, EmptyState } from "@/components/portal";
 import { LiveResults } from "@/components/elections/live-results";
 import { isDemoCatalogueEvent } from "@/lib/elections/catalogue";
+import { resultCutoff } from "@/lib/elections/result-window";
 import { getStoredElectionResults } from "@/lib/elections/service";
 
 export const dynamic = "force-dynamic";
 export default async function ResultsPage() {
-  const data = await getStoredElectionResults().catch(() => null);
+  const cutoff = resultCutoff();
+  const data = await getStoredElectionResults(cutoff).catch(() => null);
   const fictional = data?.filter(isDemoCatalogueEvent) ?? [];
   return (<>
     <PublicHeader />
@@ -24,7 +26,7 @@ export default async function ResultsPage() {
         <EmptyState title="Fictional election data has not been imported">
           Published sample results will be available after the one-time guarded database seed.
         </EmptyState>
-      ) : <LiveResults initialEvents={fictional} catalogueOnly />}
+      ) : <LiveResults initialCutoff={cutoff.toISOString()} initialEvents={fictional} catalogueOnly />}
     </main>
     <Footer />
   </>);

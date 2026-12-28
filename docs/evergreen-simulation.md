@@ -24,9 +24,9 @@ The **later portfolio enhancement** solves a different problem. Scheduled races 
 | Eligibility | Server checks race, voter geography and voting window | Three fixed, invented choices available at any date |
 | Recording | MongoDB participation and ballot collections via Mongoose | One candidate ID in sessionStorage, validated against the candidate list |
 | Duplicate handling | Unique compound index on voterId and raceId | Local confirmation handler checks whether a choice already exists |
-| Results | Stored tallies and a custom Node.js WebSocket service for change notifications | Derived zero-or-one tally and a separate fixed illustration, no network submission |
+| Results | Shared public totals updated every 15 minutes | Derived zero-or-one tally and a separate fixed illustration, no network submission |
 
-See [election service](../lib/elections/service.ts), [race models](../models/race-vote.ts) and [realtime server](../server/realtime.mjs). The index `one_vote_per_voter_race` must exist in the running database. Transactions can group participation and ballot writes on supported deployments. An uncertain standalone write may leave a reservation that needs reconciliation. An interface demonstration cannot verify concurrency or database consistency.
+See [election service](../lib/elections/service.ts), [race models](../models/race-vote.ts) and [public tallies](../lib/elections/public-tallies.ts). The index `one_vote_per_voter_race` must exist in the running database. Transactions can group participation and ballot writes on supported deployments. An uncertain standalone write may leave a reservation that needs reconciliation. An interface demonstration cannot verify concurrency or database consistency.
 
 ## Privacy and limitations
 
@@ -46,7 +46,7 @@ npm run verify:realtime
 npm run build
 ```
 
-For the build regression test, set `MONGODB_URI=mongodb+srv://cluster.invalid/test` in a temporary local environment. The build should finish with a static simulation and a dynamic admin register. The register checks the administrator before calling listVoters. A successful build does not establish database connectivity. Separately validate the configured cluster hostname, SRV resolution and access from the deployment environment before testing authenticated routes with disposable data. Exercise the custom WebSocket server separately on a host that runs server.mjs.
+For the build regression test, set `MONGODB_URI=mongodb+srv://cluster.invalid/test` in a temporary local environment. The build should finish with a static simulation and a dynamic admin register. The register checks the administrator before calling listVoters. A successful build does not establish database connectivity. Separately validate the configured cluster hostname, SRV resolution and access from the deployment environment before testing authenticated routes with disposable data.
 
 For optional browser checks, use a local Chrome or Chromium executable. These testing tools are installed locally without changing the project manifest or lockfile. Run the production app on port 3100 and set CHROME_PATH in the test terminal. POSIX example below.
 

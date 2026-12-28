@@ -56,7 +56,7 @@ export function EventCentre({ events }: { events: PublicEvent[] }) {
           <p className="mb-4 text-xs text-slate-600">
             {event.races.some((r) => r.resultsPublished)
               ? "Published results available"
-              : event.effectiveStatus === "ongoing" ? "Live provisional vote counts available" : "View election counts and status"}
+              : event.effectiveStatus === "ongoing" ? "Provisional counts update every 15 minutes" : "View election counts and status"}
           </p>
           {event.isDemo && event.effectiveStatus === "completed" && (
             <Link href="/dashboard" className="portal-button mb-4 inline-flex">Simulate voting</Link>

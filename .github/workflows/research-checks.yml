@@ -39,7 +39,7 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Verify election catalogue and actions
-        run: npm run verify:catalogue && npm run verify:election-actions
+        run: npm run verify:catalogue && npm run verify:election-actions && npm run verify:realtime
       - name: Build and check TypeScript
         run: npm run build
       - name: Verify one-time import into an existing disposable demo database
