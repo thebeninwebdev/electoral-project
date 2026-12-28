@@ -33,8 +33,8 @@ export default async function HowPage() {
               "The application records participation separately from the candidate selection. Your account shows only the race, date, and submission status.",
             ],
             [
-              "Follow live vote counts",
-              "The system aggregates stored ballots. Provisional candidate counts are public during voting and update live as votes arrive. Final results require closed voting and administrator publication.",
+              "Follow provisional results",
+              "We record votes immediately and update public totals every 15 minutes. Final results require closed voting and administrator publication.",
             ],
           ].map(([title, body], i) => (
             <li key={title} className="portal-panel">

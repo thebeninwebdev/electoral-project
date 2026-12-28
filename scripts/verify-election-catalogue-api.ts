@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { loadEnvConfig } from "@next/env";
 import { MongoClient, ObjectId } from "mongodb";
 import { RETIRED_EVENT_SLUGS, RESEARCH_NAMESPACE, RESEARCH_END } from "../lib/elections/catalogue";
+import { resultCutoff, RESULT_INTERVAL_MS } from "../lib/elections/result-window";
 import { checkVoteRetry } from "../lib/elections/vote-retry";
 
 loadEnvConfig(process.cwd());
@@ -175,6 +176,40 @@ async function main() {
       assert.deepEqual((await request("/api/races/" + research.raceId + "/results")).data, before.data);
       assert.equal(await db.collection("anonymous_ballots").countDocuments(), 2);
     }
+    // Cast a genuine simulation ballot on the isolated, open race.
+    const votePath = "/api/voter/races/" + normal.raceId + "/vote";
+    const choice = { candidateId: String(normal.candidateIds[0]) };
+    assert.equal((await request(votePath, "POST", choice, cookie)).status, 200);
+    assert.equal((await request(votePath, "POST", choice, cookie)).status, 409);
+    const ballot = await db.collection("anonymous_ballots").findOne({ raceId: normal.raceId });
+    assert.ok(ballot);
+    const racePath = "/api/races/" + normal.raceId + "/results";
+    const publicResults = (await request("/api/elections/results")).data;
+    const cutoff = new Date(publicResults.updatedAt);
+    assert.equal(+cutoff, +resultCutoff(+cutoff));
+    assert.ok(publicResults.nextUpdateInMs >= 0 && publicResults.nextUpdateInMs <= RESULT_INTERVAL_MS);
+    const result = publicResults.events.find((event: { id: string }) => event.id === String(normal.eventId)).races[0];
+    assert.equal(result.turnout, ballot.submittedAt < cutoff ? 1 : 0);
+    assert.equal(result.candidates[0].votes, result.turnout);
+    const single = (await request(racePath)).data;
+    if (+resultCutoff() === +cutoff) assert.equal(single.turnout, result.turnout);
+    const detail = (await request("/api/elections/" + normal.eventId)).data.event;
+    for (const record of [detail, single.race]) {
+      assert.ok(!("voteRevision" in record) && !("updatedAt" in record));
+    }
+    const home = await (await fetch(origin + "/")).text();
+    assert.ok(home.includes("every 15 minutes") && home.includes("verification-new-election"));
+    assert.ok(!home.includes("voteRevision"));
+    // Closing and publishing in the current interval must not reveal pending votes.
+    const publishedAt = new Date();
+    await db.collection("election_events").updateOne({ _id: normal.eventId }, { $set: { status: "completed" } });
+    await db.collection("election_races").updateOne({ _id: normal.raceId }, { $set: { resultsPublishedAt: publishedAt } });
+    const closed = (await request(racePath)).data;
+    if (+resultCutoff() === +cutoff && +publishedAt > +cutoff) {
+      assert.equal(closed.resultState, "provisional");
+      assert.equal(closed.turnout, result.turnout);
+    }
+    console.log("PASS: immediate ballot and duplicate check, quarter-hour public results, hidden vote metadata.");
     console.log("PASS: six original demo events visible and closed; live votes blocked; repeatable isolated practice ballots; original and research counts unchanged; ordinary lifecycle preserved.");
   } finally {
     server?.kill();

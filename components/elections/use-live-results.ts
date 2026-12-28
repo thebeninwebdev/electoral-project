@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { RESULT_INTERVAL_MS } from "@/lib/elections/result-window";
+
 export type ResultEvent = {
   id: string;
   slug?: string;
@@ -17,106 +19,60 @@ export type ResultEvent = {
   }[];
 };
 
-export function useLiveResults(initialEvents: ResultEvent[] | null) {
+export function useLiveResults(initialEvents: ResultEvent[] | null, initialCutoff: string) {
   const [events, setEvents] = useState(initialEvents);
-  const [updated, setUpdated] = useState<string | null>(null);
+  const [updated, setUpdated] = useState(initialCutoff);
   const [failed, setFailed] = useState(!initialEvents);
-  const [connected, setConnected] = useState(false);
   useEffect(() => {
-    let disposed = false,
-      socket: WebSocket | null = null,
-      controller: AbortController | null = null;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    let watchdog: ReturnType<typeof setTimeout> | undefined;
-    let retryDelay = 1000,
-      pending = false;
+    let disposed = false;
+    let controller: AbortController | undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    let due = initialEvents ? Date.parse(initialCutoff) + RESULT_INTERVAL_MS : 0;
+
+    function schedule() {
+      clearTimeout(timer);
+      if (disposed || document.hidden || controller) return;
+      // A hidden tab only needs to catch up if it missed a publication.
+      const delay = Math.min(RESULT_INTERVAL_MS, due - Date.now());
+      timer = setTimeout(refresh, Math.max(0, delay));
+    }
+
     async function refresh() {
-      if (disposed || document.hidden) return;
-      if (controller) {
-        pending = true;
-        return;
-      }
-      controller = new AbortController();
-      const timeout = setTimeout(() => controller?.abort(), 15000);
+      if (disposed || document.hidden || controller) return;
+      const request = new AbortController();
+      controller = request;
+      const timeout = setTimeout(() => request.abort(), 15000);
       try {
         const response = await fetch("/api/elections/results", {
           cache: "no-store",
-          signal: controller.signal,
+          signal: request.signal,
         });
         if (!response.ok) throw new Error("Unavailable");
         const data = await response.json();
-        if (!disposed) {
-          setEvents(data.events);
-          setUpdated(data.updatedAt);
-          setFailed(false);
-        }
+        if (disposed) return;
+        setEvents(data.events);
+        setUpdated(data.updatedAt);
+        setFailed(false);
+        // Follow the server clock even if the visitor's clock is inaccurate.
+        due = Date.now() + data.nextUpdateInMs;
       } catch {
         if (!disposed) setFailed(true);
+        due = Date.now() + 60_000;
       } finally {
         clearTimeout(timeout);
-        controller = null;
-        if (pending && !disposed) {
-          pending = false;
-          void refresh();
-        }
+        controller = undefined;
+        schedule();
       }
     }
-    function connect() {
-      if (disposed || document.hidden) return;
-      const url = new URL("/ws/results", window.location.href);
-      url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      socket = new WebSocket(url);
-      watchdog = setTimeout(() => socket?.close(), 10000);
-      socket.onopen = () => {
-        clearTimeout(watchdog);
-        retryDelay = 1000;
-        void refresh();
-      };
-      socket.onmessage = (event) => {
-        try {
-          const message = JSON.parse(event.data);
-          if (message.type === "status") {
-            setConnected(message.available === true);
-            void refresh();
-          }
-          if (message.type === "results-changed") void refresh();
-        } catch {
-          /* Ignore invalid messages; the next snapshot remains authoritative. */
-        }
-      };
-      socket.onerror = () => socket?.close();
-      socket.onclose = () => {
-        clearTimeout(watchdog);
-        if (disposed) return;
-        setConnected(false);
-        retry = setTimeout(connect, retryDelay + Math.random() * 500);
-        retryDelay = Math.min(retryDelay * 2, 30000);
-      };
-    }
-    function visibility() {
-      if (document.hidden) {
-        clearTimeout(retry);
-        socket?.close();
-      } else {
-        clearTimeout(retry);
-        if (!socket || socket.readyState === WebSocket.CLOSED) connect();
-        void refresh();
-      }
-    }
-    connect();
-    void refresh();
-    // Recovery snapshots also cover clock-based opening/closing and missed messages.
-    const interval = setInterval(() => void refresh(), 30000);
-    document.addEventListener("visibilitychange", visibility);
+
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
     return () => {
       disposed = true;
-      clearInterval(interval);
-      clearTimeout(retry);
-      clearTimeout(watchdog);
-      socket?.close();
+      clearTimeout(timer);
       controller?.abort();
-      document.removeEventListener("visibilitychange", visibility);
+      document.removeEventListener("visibilitychange", schedule);
     };
-  }, []);
-  return { events, updated, failed, connected };
+  }, [initialCutoff, initialEvents]);
+  return { events, updated, failed };
 }

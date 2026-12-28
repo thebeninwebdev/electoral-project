@@ -7,19 +7,21 @@ import { AnimatedCount } from "./animated-count";
 import { useLiveResults, type ResultEvent } from "./use-live-results";
 export function LiveResults({
   initialEvents,
+  initialCutoff,
   activeOnly = false,
   eventId,
   demoOnly = false,
   catalogueOnly = false,
 }: {
   initialEvents: ResultEvent[] | null;
+  initialCutoff: string;
   activeOnly?: boolean;
   eventId?: string;
   demoOnly?: boolean;
   catalogueOnly?: boolean;
 }) {
-  const { events, updated, failed, connected } = useLiveResults(initialEvents);
-  const [filter, setFilter] = useState(initialEvents?.[0]?.id ?? "");
+  const { events, updated, failed } = useLiveResults(initialEvents, initialCutoff);
+  const [filter, setFilter] = useState(activeOnly ? "" : initialEvents?.[0]?.id ?? "");
   const available = (events ?? []).filter(
     (e) =>
       (!eventId || e.id === eventId) &&
@@ -27,10 +29,13 @@ export function LiveResults({
       (!catalogueOnly || isDemoCatalogueEvent(e)) &&
       (!activeOnly || e.effectiveStatus === "ongoing"),
   );
-  const shown = available.filter((e) => !filter || e.id === filter);
+  if (activeOnly && !available.length) return null;
+  const selected = available.some((e) => e.id === filter) ? filter : "";
+  const shown = available.filter((e) => !selected || e.id === selected);
   const showLive = available.some((event) => event.effectiveStatus === "ongoing");
   return (
-    <div>
+    <div className={activeOnly ? "mb-12" : undefined}>
+      {activeOnly && <h2 className="mb-3 text-2xl font-semibold sm:text-3xl">Ongoing elections</h2>}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <p
           role="status"
@@ -38,16 +43,16 @@ export function LiveResults({
             failed ? "text-sm text-amber-800" : "text-sm text-slate-600"
           }
         >
-          {!showLive
-            ? "Voting closed · Practice ballots are isolated and never change these figures."
-            : failed
-              ? "Updates temporarily unavailable. Showing the last available counts; retrying automatically."
-              : connected
-                ? "Live connection - counts update as votes arrive."
-                : "Connecting to live updates. Counts refresh every 30 seconds while reconnecting."}
-          {updated && (
+          {failed
+            ? "Updates temporarily unavailable. Retrying automatically."
+            : showLive
+              ? "Provisional results update every 15 minutes to help protect voter privacy."
+              : available.some((event) => event.effectiveStatus === "scheduled")
+                ? "Provisional results will update every 15 minutes once voting opens."
+                : "Voting closed · Practice ballots never change these figures."}
+          {showLive && updated && (
             <span className="block mt-1">
-              Last updated{" "}
+              Results as of{" "}
               {new Date(updated).toLocaleTimeString("en-NG", {
                 timeZone: "Africa/Lagos",
               })}{" "}
@@ -60,7 +65,7 @@ export function LiveResults({
             Election
             <select
               className="ml-3 max-w-full rounded border border-slate-300 bg-white p-2"
-              value={filter}
+              value={selected}
               onChange={(e) => setFilter(e.target.value)}
             >
               <option value="">
@@ -104,7 +109,7 @@ export function LiveResults({
                       {race.resultSource === "fictional_fixture"
                         ? "Fixed fictional result"
                         : race.resultState === "live"
-                          ? "Live - provisional"
+                          ? "Provisional"
                         : race.resultState === "published"
                           ? "Published final result"
                           : race.resultState === "provisional"
@@ -119,7 +124,7 @@ export function LiveResults({
                   ) : (
                     <>
                       <p className="my-5 font-semibold tabular-nums">
-                        <AnimatedCount value={race.turnout} /> {race.resultSource === "fictional_fixture" ? "fictional sample votes" : "ballots counted"}
+                        <AnimatedCount value={race.turnout} /> {race.resultSource === "fictional_fixture" ? "fictional sample votes" : race.turnout === 1 ? "ballot counted" : "ballots counted"}
                       </p>
                       <div className="space-y-5">
                         {race.candidates.map((candidate) => {
@@ -134,7 +139,7 @@ export function LiveResults({
                                 </p>
                                 <p className="shrink-0 text-right tabular-nums">
                                   <AnimatedCount value={candidate.votes} />{" "}
-                                  {race.resultSource === "fictional_fixture" ? "sample votes" : "votes"}
+                                  {race.resultSource === "fictional_fixture" ? "sample votes" : candidate.votes === 1 ? "vote" : "votes"}
                                   <br />
                                   {percent.toFixed(1)}%
                                 </p>

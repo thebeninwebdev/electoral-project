@@ -67,9 +67,13 @@ Legacy records with duplicate authentication emails can prevent the new unique i
 
 The date maintenance operation succeeded after Atlas connectivity recovered. The full authenticated suite remains available for rerun when the connection is stable. The API verification script uses a separate temporary database and does not submit test ballots to the existing election records.
 
-## Public live counts
+## Public counts
 
-The homepage, results page, and election detail pages now display candidate vote counts without authentication. MongoDB change streams notify a same-origin WebSocket, triggering an uncached aggregate refresh while the tab is visible. A 30-second recovery refresh covers missed events and time-based lifecycle changes. Counters animate over 750ms with reduced-motion support. Failed refreshes preserve the last successful counts and show a retry notice. Active counts and closed unreviewed totals are provisional; administrator publication marks final results. Draft, cancelled, and upcoming races do not expose counts.
+The homepage shows ongoing elections separately from the fixed research example. Public pages and both results APIs use the last quarter hour as the cutoff for recorded ballots. A shared MongoDB snapshot keeps published counts stable between updates. A visible tab requests the next snapshot at the quarter hour. Returning to a hidden tab catches up on missed updates. The server sends no per-vote notifications and omits vote revisions and vote-related modification times from public election and race data.
+
+This reduces the opportunity to associate a person with an immediate change in the tally. If only one person votes in an interval, someone who knows their identity may still infer their choice. Practice ballots stay isolated from public results.
+
+### Earlier live-count implementation
 
 Validation: production build and lifecycle/security checks passed. The public endpoint returned HTTP 200 with Cache-Control: no-store, all 6 events / 22 live races, and 15,489 ballots.
 

@@ -24,6 +24,8 @@ import {
   PoliticalParty,
 } from "@/models/election-domain";
 import { AnonymousBallot, RaceParticipation } from "@/models/race-vote";
+import { publicTallies } from "./public-tallies";
+import { resultCutoff } from "./result-window";
 import { ResearchTally } from "@/models/research-tally";
 import type { VoterDocument } from "@/models/voter";
 import type { SimulationSessionDocument } from "@/models/simulation-session";
@@ -78,6 +80,8 @@ type PublicResultEvent = ElectionEventData & {
   >;
 };
 
+// A transaction increments voteRevision and touches updatedAt on every vote.
+const publicFields = "-voteRevision -updatedAt";
 const id = (value: unknown) => String(value);
 const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -92,6 +96,7 @@ export async function listElectionEvents(status?: string) {
   await connectMongoose();
   const events = await ElectionEvent()
     .find(publicElectionFilter())
+    .select(publicFields)
     .sort({ startTime: 1 })
     .lean();
   const mapped = events.map((event) => ({
@@ -114,6 +119,7 @@ export async function getElectionEvent(eventId: string) {
       _id: eventId,
       ...publicElectionFilter(),
     })
+    .select(publicFields)
     .lean();
   return event
     ? plain({
@@ -134,6 +140,7 @@ export async function getRacesForEvent(eventId: string) {
       electionEventId: eventId,
       status: { $nin: ["draft", "cancelled"] },
     })
+    .select(publicFields)
     .sort({ displayOrder: 1, title: 1 })
     .lean();
   return plain(
@@ -171,6 +178,7 @@ export async function getVoterElectionDashboard(): Promise<VoterDashboard | null
   await connectMongoose();
   const events = await ElectionEvent()
     .find(publicElectionFilter())
+    .select(publicFields)
     .sort({ startTime: 1 })
     .lean();
   const eventIds = events.map((event) => event._id);
@@ -179,6 +187,7 @@ export async function getVoterElectionDashboard(): Promise<VoterDashboard | null
       electionEventId: { $in: eventIds },
       status: { $nin: ["draft", "cancelled"] },
     })
+    .select(publicFields)
     .sort({ displayOrder: 1 })
     .lean();
   const eligibleRaces = races.filter((race) =>
@@ -274,7 +283,7 @@ export async function getRaceForVoter(raceId: string) {
       hasVoted: false,
     };
   await connectMongoose();
-  const race = await ElectionRace().findById(raceId).lean();
+  const race = await ElectionRace().findById(raceId).select(publicFields).lean();
   if (!race)
     return {
       context,
@@ -440,13 +449,15 @@ export async function submitRaceVote(raceId: string, candidateId: string) {
 export async function getRaceResults(raceId: string) {
   if (!Types.ObjectId.isValid(raceId)) return null;
   await connectMongoose();
-  const race = await ElectionRace().findById(raceId).lean();
+  const cutoff = resultCutoff();
+  const race = await ElectionRace().findById(raceId).select(publicFields).lean();
   const event = race
     ? await getElectionEvent(String(race.electionEventId))
     : null;
   if (!race || !event) return null;
-  const status = raceStatus(race, event);
-  let state = resultState(race, event);
+  const now = new Date();
+  const status = raceStatus(race, event, now);
+  let state = resultState(race, event, now, cutoff);
   const research = isResearchEvent(event);
   if (state === "unavailable")
     return { restricted: true, status };
@@ -456,10 +467,7 @@ export async function getRaceResults(raceId: string) {
       .sort({ ballotPosition: 1 })
       .populate("partyId")
       .lean(),
-    research ? Promise.resolve([]) : AnonymousBallot().aggregate([
-      { $match: { raceId: new Types.ObjectId(raceId) } },
-      { $group: { _id: "$candidateId", votes: { $sum: 1 } } },
-    ]),
+    publicTallies(research ? [] : [race._id], cutoff),
     research || (race.isDemo && state === "published")
       ? ResearchTally().find({ raceId: new Types.ObjectId(raceId), ...(research ? { fixture: RESEARCH_NAMESPACE } : {}) }).lean()
       : Promise.resolve([]),
@@ -475,7 +483,7 @@ export async function getRaceResults(raceId: string) {
   const tally = new Map<string, number>(
     isFixture
       ? fictionalTallies.map((item) => [id(item.candidateId), item.votes])
-      : tallies.map((item) => [id(item._id), item.votes]),
+      : candidates.map((candidate) => [id(candidate._id), tallies.get(race._id + ":" + candidate._id) ?? 0]),
   );
   const turnout = [...tally.values()].reduce((sum, votes) => sum + votes, 0);
   return plain({
@@ -492,45 +500,33 @@ export async function getRaceResults(raceId: string) {
   });
 }
 
-export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
+export async function getStoredElectionResults(cutoff = resultCutoff()): Promise<PublicResultEvent[]> {
   const events = await listElectionEvents();
   const races = await ElectionRace()
     .find({
       electionEventId: { $in: events.map((event) => event.id) },
       status: { $nin: ["draft", "cancelled"] },
     })
+    .select(publicFields)
     .sort({ displayOrder: 1 })
     .lean();
+  const now = new Date();
   const visible = races.filter((race) => {
     const event = events.find((event) => event.id === id(race.electionEventId));
-    return event && resultState(race, event) !== "unavailable";
+    return event && resultState(race, event, now, cutoff) !== "unavailable";
   });
   const raceIds = visible.map((race) => race._id);
   const researchEventIds = new Set(events.filter(isResearchEvent).map((event) => event.id));
   const recordedRaceIds = visible.filter((race) => !researchEventIds.has(id(race.electionEventId))).map((race) => race._id);
-  const [candidates, tallies, fictionalTallies] = await Promise.all([
+  const [candidates, counts, fictionalTallies] = await Promise.all([
     Candidate()
       .find({ electionRaceId: { $in: raceIds } })
       .sort({ ballotPosition: 1 })
       .populate("partyId")
       .lean(),
-    AnonymousBallot().aggregate([
-      { $match: { raceId: { $in: recordedRaceIds } } },
-      {
-        $group: {
-          _id: { raceId: "$raceId", candidateId: "$candidateId" },
-          votes: { $sum: 1 },
-        },
-      },
-    ]),
+    publicTallies(recordedRaceIds, cutoff),
     ResearchTally().find({ raceId: { $in: raceIds } }).lean(),
   ]);
-  const counts = new Map(
-    tallies.map((item) => [
-      id(item._id.raceId) + ":" + id(item._id.candidateId),
-      item.votes as number,
-    ]),
-  );
   const fictionalCounts = new Map(
     fictionalTallies.map((item) => [id(item.raceId) + ":" + id(item.candidateId), item.votes]),
   );
@@ -543,7 +539,7 @@ export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
         .filter((race) => id(race.electionEventId) === event.id)
         .map((race) => {
           let available = visibleIds.has(id(race._id));
-          let state = resultState(race, event);
+          let state = resultState(race, event, now, cutoff);
           const research = isResearchEvent(event);
           const raceCandidates = candidates.filter((candidate) => id(candidate.electionRaceId) === id(race._id));
           const researchTallies = research ? fictionalTallies.filter((tally) =>
@@ -566,7 +562,7 @@ export async function getStoredElectionResults(): Promise<PublicResultEvent[]> {
             ...catalogueRaceView(race, event),
             ...(research && isFixture ? { resultsPublishedAt: new Date(RESEARCH_PUBLISHED) } : {}),
             id: id(race._id),
-            effectiveStatus: raceStatus(race, event),
+            effectiveStatus: raceStatus(race, event, now),
             resultsPublished: state === "published",
             resultState: state,
             resultSource: research && !available ? undefined : isFixture ? "fictional_fixture" : "recorded_ballots",

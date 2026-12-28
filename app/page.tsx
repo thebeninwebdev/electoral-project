@@ -1,13 +1,17 @@
 ﻿import Link from "next/link";
 import { PublicHeader, Footer } from "@/components/portal";
+import { LiveResults } from "@/components/elections/live-results";
 import { EventCentre } from "@/components/elections/event-centre";
 import { isDemoCatalogueEvent, isLegacyDemoEvent } from "@/lib/elections/catalogue";
+import { resultCutoff } from "@/lib/elections/result-window";
 import { getStoredElectionResults } from "@/lib/elections/service";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const records = await getStoredElectionResults().catch(() => null);
+  const cutoff = resultCutoff();
+  const records = await getStoredElectionResults(cutoff).catch(() => null);
+  const ongoing = records?.filter((event) => event.effectiveStatus === "ongoing") ?? [];
   const fictional = (records ?? []).filter(isDemoCatalogueEvent);
   const featured = [...fictional.filter(isLegacyDemoEvent), ...fictional.filter((event) => !isLegacyDemoEvent(event))].slice(0, 6);
   const races = fictional.flatMap((event) => event.races);
@@ -80,6 +84,7 @@ export default async function HomePage() {
         </section>
 
         <section className="portal-container py-14" id="election-results">
+          <LiveResults initialEvents={ongoing} initialCutoff={cutoff.toISOString()} activeOnly />
           <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
             <div>
               <p className="eyebrow">Fixed, fictional research dataset</p>
